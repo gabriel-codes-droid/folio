@@ -22,10 +22,10 @@ const idle = () => new Promise(resolve => (window.requestIdleCallback
   ? window.requestIdleCallback(() => resolve(), { timeout: 400 })
   : requestAnimationFrame(() => resolve())));
 
-// Draw one representative mesh per material into an offscreen target, one
-// per idle moment. On Direct3D (most Windows laptops) a shader finishes
-// compiling at its first draw and blocks the page, so one big warm-up froze
-// it for ~7s; one program at a time keeps each pause short. Every light stays
+// Compile the stage's programs in parallel off the main thread, then draw one
+// representative mesh per material into an offscreen target, one per idle
+// moment, so remaining first-draw work (Direct3D variants, uploads) stays in
+// short pauses rather than one long freeze. Every light stays
 // in the scene (light count is part of each shader), and the offscreen target
 // matches the bloom composer's linear buffer so programs are reused later.
 async function warm(gl, scene, camera, root, isCancelled) {
@@ -50,6 +50,20 @@ async function warm(gl, scene, camera, root, isCancelled) {
   const target = new THREE.WebGLRenderTarget(64, 64, { type: THREE.HalfFloatType });
   const cameraLayers = camera.layers.mask;
   try {
+    // Hand every program of this stage to the driver at once and wait for
+    // them without blocking (KHR_parallel_shader_compile). The draws below
+    // then link nothing: measured, the synchronous link wait was ~3 s for the
+    // guide and ~4 s for the moon. Compiled against the offscreen half-float
+    // target so the programs match the bloom composer's linear buffer.
+    const previous = gl.getRenderTarget();
+    let compiled;
+    try {
+      gl.setRenderTarget(target);
+      compiled = gl.compileAsync(root, camera, scene);
+    } finally {
+      gl.setRenderTarget(previous);
+    }
+    await compiled;
     for (const mesh of representatives.values()) {
       await idle();
       if (isCancelled()) return false;

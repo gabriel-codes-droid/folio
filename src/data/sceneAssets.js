@@ -11,19 +11,9 @@ export const SCENE_ASSETS = [
     "version": "50aec9c1c29e09a1"
   },
   {
-    "url": "/models/flying.fbx",
-    "bytes": 475712,
-    "version": "ea420f31be9faec8"
-  },
-  {
-    "url": "/models/idle.fbx",
-    "bytes": 788464,
-    "version": "b336d3e3410453a5"
-  },
-  {
-    "url": "/models/landing.fbx",
-    "bytes": 500560,
-    "version": "fbfe28faf1ebd14b"
+    "url": "/models/guide-motion.bin",
+    "bytes": 340484,
+    "version": "1a9d03d1b576f9d1"
   },
   {
     "url": "/models/lava_planet.glb",
@@ -49,10 +39,5 @@ export const SCENE_ASSETS = [
     "url": "/models/planet_earth.glb",
     "bytes": 2276096,
     "version": "62ab9e94e631fe92"
-  },
-  {
-    "url": "/models/sitting.fbx",
-    "bytes": 846112,
-    "version": "6cea0d013586e6e6"
   }
 ];

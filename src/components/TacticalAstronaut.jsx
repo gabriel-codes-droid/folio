@@ -1,40 +1,23 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
-import { useFBX, useGLTF } from '@react-three/drei';
+import { useFrame, useLoader } from '@react-three/fiber';
+import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { sampleJourney, sampleArrival, clamp, smooth } from './journey';
 import { sampleCharacterPose } from './characterPose';
-import { PRESENTATION_CHAINS, presentationDirection } from './presentation';
+import { PRESENTATION_CHAINS, aimedPresentationDirection } from './presentation';
 import { clone as cloneSkinnedScene } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import { BONE_MAP } from './guideBones';
+import { GuideMotionLoader } from './guideMotion';
 import {
   MOON_SEAT_POSITION,
 } from './sceneConstants';
 
 const ASTRONAUT_MODEL = '/models/bot_mecha_warrior.glb';
+const GUIDE_MOTION = '/models/guide-motion.bin';
 const CHARACTER_SCALE = 0.68;
 
 useGLTF.preload(ASTRONAUT_MODEL);
-useFBX.preload('/models/idle.fbx');
-useFBX.preload('/models/flying.fbx');
-useFBX.preload('/models/landing.fbx');
-useFBX.preload('/models/sitting.fbx');
-
-// Source FBX bones -> the mecha's separated limb chains. The mecha has extra
-// twist bones and five spine segments; we deliberately target the main
-// deforming bones only so the FBX never collapses the legs into one chain.
-const BONE_MAP = {
-  mixamorigHips: 'root_x_03',
-  mixamorigLeftUpLeg: 'thigh_stretch_l_057', mixamorigLeftLeg: 'leg_stretch_l_058',
-  mixamorigLeftFoot: 'foot_l_059', mixamorigLeftToeBase: 'toes_01_l_060',
-  mixamorigRightUpLeg: 'thigh_stretch_r_065', mixamorigRightLeg: 'leg_stretch_r_066',
-  mixamorigRightFoot: 'foot_r_067', mixamorigRightToeBase: 'toes_01_r_068',
-  mixamorigSpine: 'spine_01_x_04', mixamorigSpine1: 'spine_03_x_06', mixamorigSpine2: 'spine_05_x_08',
-  mixamorigLeftShoulder: 'shoulder_l_012', mixamorigLeftArm: 'arm_stretch_l_013',
-  mixamorigLeftForeArm: 'forearm_stretch_l_016', mixamorigLeftHand: 'hand_l_019',
-  mixamorigRightShoulder: 'shoulder_r_035', mixamorigRightArm: 'arm_stretch_r_036',
-  mixamorigRightForeArm: 'forearm_stretch_r_038', mixamorigRightHand: 'hand_r_041',
-  mixamorigNeck: 'neck_x_010', mixamorigHead: 'head_x_011',
-};
+useLoader.preload(GuideMotionLoader, GUIDE_MOTION);
 
 const BONE_ENTRIES = Object.entries(BONE_MAP);
 
@@ -156,14 +139,12 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     return clone;
   }, [scene]);
 
-  // Keep the original flight FBX for the guide and descent. Idle supplies
-  // the same bind rig as the old route, without downloading its jump model.
-  const idleAsset = useFBX('/models/idle.fbx');
-  const flyAsset = useFBX('/models/flying.fbx');
-  const landAsset = useFBX('/models/landing.fbx');
-  const sitAsset = useFBX('/models/sitting.fbx');
+  // The Mixamo rig and clips, baked from the original FBX files (see
+  // scripts/bake-guide-motion.mjs). Idle supplies the bind rig.
+  const motion = useLoader(GuideMotionLoader, GUIDE_MOTION);
+  const { idle, flying, landing, sitting } = motion.clips;
 
-  const sourceRig = useMemo(() => cloneSkinnedScene(idleAsset), [idleAsset]);
+  const sourceRig = useMemo(() => cloneSkinnedScene(motion.rig), [motion]);
   const sourceBones = useMemo(() => {
     const result = {};
     sourceRig.traverse((object) => { if (object.isBone) result[object.name] = object; });
@@ -207,32 +188,36 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     guideRotation: new THREE.Quaternion(),
     guidePitch: new THREE.Quaternion(),
     rotationEuler: new THREE.Euler(),
+    shoulder: new THREE.Vector3(),
+    aimWorld: new THREE.Vector3(),
+    inverseYaw: new THREE.Quaternion(),
+    aimDirection: new THREE.Vector3(),
+    presentationDirection: new THREE.Vector3(),
   }), []);
-  const presentationPoses = useMemo(() => {
+  // Rest direction of each presenting bone (toward its child) in character
+  // space; each frame rotates it onto the direction toward the card.
+  const presentationRest = useMemo(() => {
     astronaut.updateMatrixWorld(true);
-    const poses = { 1: {}, '-1': {} };
+    const rest = {};
     const start = new THREE.Vector3(), end = new THREE.Vector3();
     for (const [name, childName] of Object.entries(PRESENTATION_CHAINS)) {
       const bone = targetBones[name], child = targetBones[childName];
-      if (!bone || !child) continue;
-      const direction = child.getWorldPosition(end).sub(bone.getWorldPosition(start)).normalize().clone();
-      for (const side of [1, -1]) {
-        poses[side][name] = new THREE.Quaternion()
-          .setFromUnitVectors(direction, new THREE.Vector3(...presentationDirection(name, side)).normalize())
-          .multiply(targetRestWorld[name]);
-      }
+      if (!bone || !child || !targetRestWorld[name]) continue;
+      rest[name] = { direction: child.getWorldPosition(end).sub(bone.getWorldPosition(start)).normalize().clone(), world: targetRestWorld[name] };
     }
-    return poses;
+    return rest;
   }, [astronaut, targetBones, targetRestWorld]);
+  // Smoothed aim toward the presented card, in character space (null: none).
+  const presentationAim = useRef(null);
   const targetPoseWorld = useRef({});
   const sourceMixer = useMemo(() => new THREE.AnimationMixer(sourceRig), [sourceRig]);
   const actions = useMemo(() => ({
-    hovering: sourceMixer.clipAction(flyAsset.animations[0].clone(), sourceRig),
-    presenting: sourceMixer.clipAction(idleAsset.animations[0], sourceRig),
-    flying: sourceMixer.clipAction(flyAsset.animations[0], sourceRig),
-    landing: sourceMixer.clipAction(landAsset.animations[0], sourceRig),
-    seated: sourceMixer.clipAction(sitAsset.animations[0], sourceRig),
-  }), [sourceMixer, sourceRig, idleAsset, flyAsset, landAsset, sitAsset]);
+    hovering: sourceMixer.clipAction(flying.clone(), sourceRig),
+    presenting: sourceMixer.clipAction(idle, sourceRig),
+    flying: sourceMixer.clipAction(flying, sourceRig),
+    landing: sourceMixer.clipAction(landing, sourceRig),
+    seated: sourceMixer.clipAction(sitting, sourceRig),
+  }), [sourceMixer, sourceRig, idle, flying, landing, sitting]);
 
   const movementScratch = useMemo(() => ({
     leftToe: new THREE.Vector3(),
@@ -293,6 +278,16 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     const presentationWeight = (presentationRef?.current.weight || 0) * hoverWeight;
     const presentationSide = presentationRef?.current.side || 1;
     poseScratch.presentationYaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
+    // Aim the raised arm from its shoulder at the exact spot on the card.
+    const presentedTarget = presentationRef?.current.target;
+    const raisedShoulder = targetBones[presentationSide > 0 ? 'arm_stretch_l_013' : 'arm_stretch_r_036'];
+    if (presentationWeight > 0 && presentedTarget && raisedShoulder) {
+      raisedShoulder.getWorldPosition(poseScratch.shoulder);
+      poseScratch.aimWorld.copy(presentedTarget).sub(poseScratch.shoulder).normalize()
+        .applyQuaternion(poseScratch.inverseYaw.copy(poseScratch.presentationYaw).invert());
+      if (!presentationAim.current) presentationAim.current = poseScratch.aimWorld.clone();
+      else presentationAim.current.lerp(poseScratch.aimWorld, 1 - Math.exp(-Math.min(delta, 0.05) * 8)).normalize();
+    } else if (presentationWeight === 0) presentationAim.current = null;
     group.current.position.x += Math.sin(t * 0.9) * 0.065 * hoverWeight;
     group.current.position.y += Math.sin(t * 1.55) * 0.18 * hoverWeight;
     // Turn around WORLD up before applying the flight clip's pitch correction.
@@ -336,10 +331,13 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
         .multiply(targetBaseWorld)
         .premultiply(poseScratch.wrapperWorld);
 
-      const presenting = presentationPoses[presentationSide][targetName];
+      const presenting = presentationRest[targetName];
       const armWeight = smooth((presentationWeight - 0.35) / 0.65);
       if (presenting && armWeight > 0) {
-        poseScratch.presentation.copy(presenting).premultiply(poseScratch.presentationYaw);
+        const aim = presentationAim.current && poseScratch.aimDirection.copy(presentationAim.current).toArray();
+        poseScratch.presentationDirection.fromArray(aimedPresentationDirection(targetName, presentationSide, aim));
+        poseScratch.presentation.setFromUnitVectors(presenting.direction, poseScratch.presentationDirection)
+          .multiply(presenting.world).premultiply(poseScratch.presentationYaw);
         poseScratch.desiredTargetWorld.slerp(poseScratch.presentation, armWeight);
       }
 

@@ -2,20 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { AnimationMixer, Quaternion, Vector3, Euler } from 'three';
-import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { parseGuideMotion } from '../src/components/guideMotion.js';
 import { sampleCharacterPose } from '../src/components/characterPose.js';
 
-test('real FBX poses hold when stopped and retrace on reverse scroll', () => {
-  const load = name => {
-    const file = readFileSync(new URL(`../public/models/${name}.fbx`, import.meta.url));
-    return new FBXLoader().parse(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength), '');
-  };
-  const rig = load('idle');
+test('real guide poses hold when stopped and retrace on reverse scroll', () => {
+  const file = readFileSync(new URL('../public/models/guide-motion.bin', import.meta.url));
+  const { rig, clips } = parseGuideMotion(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
   const hips = rig.getObjectByName('mixamorigHips');
   const restHips = hips.getWorldQuaternion(new Quaternion());
   const mixer = new AnimationMixer(rig);
-  const flight = load('flying').animations[0];
-  const actions = { hovering: mixer.clipAction(flight.clone()), presenting: mixer.clipAction(rig.animations[0]), flying: mixer.clipAction(flight), landing: mixer.clipAction(load('landing').animations[0]), seated: mixer.clipAction(load('sitting').animations[0]) };
+  const flight = clips.flying;
+  const actions = { hovering: mixer.clipAction(flight.clone()), presenting: mixer.clipAction(clips.idle), flying: mixer.clipAction(flight), landing: mixer.clipAction(clips.landing), seated: mixer.clipAction(clips.sitting) };
   const bones = [];
   rig.traverse(object => { if (object.isBone) bones.push(object); });
   const sample = progress => {

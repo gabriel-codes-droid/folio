@@ -1,5 +1,5 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Environment } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import { EffectComposer, Bloom } from '@react-three/postprocessing';
 import { Suspense, useRef, useState, useEffect, useCallback, Component } from 'react';
 import * as THREE from 'three';
@@ -7,6 +7,7 @@ import { phaseForProgress, spaceJourneyProgress, sceneExitInset, shouldHoldScene
 import { guideView, followScroll, guideAt, sharedFollow } from './guidePath';
 import { advanceProgress, availableProgress } from './sceneStages';
 import TacticalAstronaut from './TacticalAstronaut';
+import NightSkyEnvironment from './NightSkyEnvironment';
 import SceneReady, { AssetProgress, reportBoot } from './SceneReady';
 import { MOON_CENTER, MOON_RADIUS, GUIDE_CAMERA_POSITION, GUIDE_CAMERA_LOOK,
   GALLERY_CAMERA_POSITION, GALLERY_CAMERA_LOOK, JOURNEY_SCROLL_HEIGHT } from './sceneConstants';
@@ -38,7 +39,7 @@ function GuideController({ progressRef, phase, viewRef }) {
   const { camera } = useThree();
   const worldPosition = useRef(new THREE.Vector3());
   const yawRef = useRef(0);
-  const presentationRef = useRef({ weight: 0, side: 1 });
+  const presentationRef = useRef({ weight: 0, side: 1, target: null });
   const departure = useRef(new THREE.Vector3());
   const lastProgress = useRef(-1);
   const guide = useRef([0.34, 0.80]);
@@ -82,6 +83,13 @@ function GuideController({ progressRef, phase, viewRef }) {
       worldPosition.current.copy(camera.position).addScaledVector(scratch.ray, view.compact ? 9 : 7.5);
       departure.current.copy(worldPosition.current);
       yawRef.current = -0.12 + presentationRef.current.side * presentationRef.current.weight * 0.85;
+      // The spot on the card the hand presents, at the guide's own depth.
+      if (presentation.point && presentation.side === presentationRef.current.side) {
+        scratch.ray.set(presentation.point[0] * 2 - 1, 1 - presentation.point[1] * 2, 0.5)
+          .unproject(camera).sub(camera.position).normalize();
+        presentationRef.current.target ??= new THREE.Vector3();
+        presentationRef.current.target.copy(camera.position).addScaledVector(scratch.ray, view.compact ? 9 : 7.5);
+      }
     } else {
       yawRef.current = sampleJourney(p, worldPosition.current, departure.current.toArray());
     }
@@ -205,7 +213,7 @@ export default function SpaceCanvas({ initialProgress = 0, onStagePrepared, stag
           <pointLight position={[10, 5, 10]} intensity={0.5} color="#8b5cf6" distance={25} />
           {/* Keep the light count fixed (it is baked into every shader) and
               small: each point light makes every shader slower to compile. */}
-          <Environment files="/models/night-sky.hdr" background={false} />
+          <NightSkyEnvironment />
           <GuideController progressRef={actual} phase={phase} viewRef={viewRef} />
           <SceneReady onReady={handleReady} />
           <OrbitControls makeDefault enabled={gallery} enableZoom={false} enablePan screenSpacePanning

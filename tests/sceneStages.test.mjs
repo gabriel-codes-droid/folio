@@ -13,7 +13,8 @@ test('hover guide stays under 19 MB and retired route assets are absent', () => 
   assert.ok(STAGE_ASSETS.opening.reduce((sum, asset) => sum + asset.bytes, 0) < 19_000_000);
   assert.equal(STAGE_ORDER.length, 2);
   assert.ok(!SCENE_ASSETS.some(asset => /cube|wreckage|station|jump|waking|shaking/.test(asset.url)));
-  assert.ok(SCENE_ASSETS.some(asset => asset.url.endsWith('/flying.fbx')));
+  assert.ok(SCENE_ASSETS.some(asset => asset.url.endsWith('/guide-motion.bin')));
+  assert.ok(!SCENE_ASSETS.some(asset => asset.url.endsWith('.fbx')), 'Animations ship baked, not as FBX');
   assert.equal(STAGE_ASSETS.moon.length, 5);
 });
 test('fast scrolling holds the guide until its moon destination is ready', () => {
