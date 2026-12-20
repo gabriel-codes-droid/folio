@@ -3,7 +3,7 @@ import { useFrame, useLoader } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { sampleJourney, sampleArrival, clamp, smooth } from './journey';
-import { sampleCharacterPose } from './characterPose';
+import { sampleCharacterPose, uprightPitch } from './characterPose';
 import { PRESENTATION_CHAINS, aimedPresentationDirection } from './presentation';
 import { clone as cloneSkinnedScene } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BONE_MAP } from './guideBones';
@@ -193,7 +193,17 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     inverseYaw: new THREE.Quaternion(),
     aimDirection: new THREE.Vector3(),
     presentationDirection: new THREE.Vector3(),
+    spineHips: new THREE.Vector3(),
+    spine: new THREE.Vector3(),
   }), []);
+  // Hips-to-head direction of the source rig's rest pose: the upright the
+  // guide is stood back onto while it hovers and presents.
+  const sourceRestSpine = useMemo(() => {
+    sourceRig.updateMatrixWorld(true);
+    const hips = sourceBones.mixamorigHips, head = sourceBones.mixamorigHead;
+    if (!hips || !head) return null;
+    return head.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3())).normalize();
+  }, [sourceRig, sourceBones]);
   // Rest direction of each presenting bone (toward its child) in character
   // space; each frame rotates it onto the direction toward the card.
   const presentationRest = useMemo(() => {
@@ -288,13 +298,28 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       if (!presentationAim.current) presentationAim.current = poseScratch.aimWorld.clone();
       else presentationAim.current.lerp(poseScratch.aimWorld, 1 - Math.exp(-Math.min(delta, 0.05) * 8)).normalize();
     } else if (presentationWeight === 0) presentationAim.current = null;
+    // Let AnimationMixer own the source pose. Resetting bones each frame
+    // breaks frozen scroll samples: unchanged mixer values are not rewritten,
+    // so a settled seated pose would revert to the bind pose.
+    const hoverTime = (t * 0.48 / actions.hovering.getClip().duration) % 1;
+    sampleCharacterPose(actions, progress, hoverTime, presentationWeight);
+    sourceMixer.update(delta);
+    sourceRig.updateMatrixWorld(true);
+    // Stand the sampled pose upright: measured from its spine, so the guide
+    // stays vertical at every blend of hovering and presenting.
+    let guideUpright = -Math.PI / 2 * (1 - presentationWeight);
+    if (sourceRestSpine) {
+      sourceBones.mixamorigHead.getWorldPosition(poseScratch.spine)
+        .sub(sourceBones.mixamorigHips.getWorldPosition(poseScratch.spineHips)).normalize();
+      guideUpright = uprightPitch(poseScratch.spine, sourceRestSpine);
+    }
     group.current.position.x += Math.sin(t * 0.9) * 0.065 * hoverWeight;
     group.current.position.y += Math.sin(t * 1.55) * 0.18 * hoverWeight;
     // Turn around WORLD up before applying the flight clip's pitch correction.
     // Euler XYZ applied yaw in the pitched frame, rolling the entire mech.
     group.current.quaternion.setFromEuler(poseScratch.rotationEuler.set(flightLean, yaw, 0));
     poseScratch.guidePitch.setFromEuler(poseScratch.rotationEuler.set(
-      -Math.PI / 2 * (1 - presentationWeight) + Math.sin(t * 1.55 + 0.7) * 0.018,
+      guideUpright + Math.sin(t * 1.55 + 0.7) * 0.018,
       0, Math.sin(t * 0.9 + 0.5) * 0.018,
     ));
     poseScratch.guideRotation.copy(poseScratch.presentationYaw).multiply(poseScratch.guidePitch);
@@ -302,14 +327,6 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     group.current.updateMatrixWorld(true);
 
     group.current.getWorldQuaternion(poseScratch.wrapperWorld);
-
-    // Let AnimationMixer own the source pose. Resetting bones each frame
-    // breaks frozen scroll samples: unchanged mixer values are not rewritten,
-    // so a settled seated pose would revert to the bind pose.
-    const hoverTime = (t * 0.48 / actions.hovering.getClip().duration) % 1;
-    sampleCharacterPose(actions, progress, hoverTime, presentationWeight);
-    sourceMixer.update(delta);
-
 
     // Convert each FBX world-pose delta into the bot's own bind pose. This
     // keeps the bot's left/right limb axes and separated leg chains intact;

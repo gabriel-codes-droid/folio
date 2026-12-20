@@ -1,6 +1,15 @@
 import { LoopOnce } from 'three';
 import { sampleArrival, smooth, clamp } from './journey.js';
 
+// The pitch (radians, about the character's side-to-side X axis) that stands
+// the sampled pose up: it turns the current hips-to-head direction back onto
+// the rest pose's. A fixed -90 degree correction left the blended flight and
+// idle clips leaning back by up to 15 degrees while the guide hovered and
+// presented; measuring the spine each frame keeps it upright at any blend.
+export function uprightPitch(spine, rest) {
+  return Math.atan2(rest.z, rest.y) - Math.atan2(spine.z, spine.y);
+}
+
 export function sampleCharacterPose(actions, progress, hoverTime = 0.25, presentationWeight = 0) {
   const arrival = sampleArrival(progress);
   // Blend the looping guide into the original scroll-sampled flight clip.
