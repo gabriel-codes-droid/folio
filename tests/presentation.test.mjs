@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { presentationNearDescription, presentationDirection, aimedPresentationDirection } from '../src/components/presentation.js';
+import { presentationNearDescription, offeringDirection, palmUp, offersWith, PRESENTATION_TURN } from '../src/components/presentation.js';
 
 test('presenting points toward nearby copy, never through an occupied card', () => {
   const copy = [{ left: 600, right: 900, top: 300, bottom: 700 }];
@@ -9,21 +9,6 @@ test('presenting points toward nearby copy, never through an occupied card', () 
   assert.equal(presentationNearDescription([0.95, 0.65], copy, 1000, 1000).side, -1);
   assert.equal(presentationNearDescription([0.7, 0.65], copy, 1000, 1000).weight, 0);
   assert.equal(presentationNearDescription([0.4, 0.65], [{ ...copy[0], top: 1100, bottom: 1400 }], 1000, 1000).weight, 0);
-});
-
-test('gesture mirrors the raised and supporting arms correctly', () => {
-  // The raised forearm angles up and outward toward the description, between
-  // about 30 and 60 degrees: never straight up (that read as an Egyptian pose).
-  for (const [forearm, hand, side] of [['forearm_stretch_l_016', 'hand_l_019', 1], ['forearm_stretch_r_038', 'hand_r_041', -1]]) {
-    const [x, y] = presentationDirection(forearm, side);
-    const elevation = Math.atan2(y, Math.abs(x)) * 180 / Math.PI;
-    assert.ok(elevation > 30 && elevation < 60, `forearm elevation ${elevation.toFixed(0)}deg`);
-    assert.equal(Math.sign(x), side);
-    // The hand tips back into an open palm instead of continuing the arm's
-    // line, which read as pointing.
-    assert.ok(presentationDirection(hand, side)[1] > y);
-  }
-  assert.deepEqual(presentationDirection('forearm_stretch_l_016', 1), presentationDirection('forearm_stretch_r_038', -1).map((value, axis) => axis === 0 ? -value : value));
 });
 
 test('the hand presents an exact spot inside the nearby card', () => {
@@ -37,23 +22,29 @@ test('the hand presents an exact spot inside the nearby card', () => {
   assert.equal(presentationNearDescription([0.7, 0.65], [card], 1000, 1000).point, null);
 });
 
-test('the raised arm points straight along the line to the card and stays natural', () => {
-  const angle = (a, b) => Math.acos(Math.min(1, a.reduce((sum, value, i) => sum + value * b[i], 0))) * 180 / Math.PI;
+test('the guide offers the card like a presenter, not a pointing or dabbing arm', () => {
+  const elevation = ([x, y, z]) => Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI;
+  assert.equal(PRESENTATION_TURN, Math.PI / 4, 'turns 45 degrees toward the card');
   for (const side of [1, -1]) {
     const [arm, forearm, hand] = side > 0 ? ['arm_stretch_l_013', 'forearm_stretch_l_016', 'hand_l_019'] : ['arm_stretch_r_036', 'forearm_stretch_r_038', 'hand_r_041'];
-    for (const aim of [[side, 0, 0.1], [side * 0.8, 0.4, 0.2], [side * 0.9, -0.3, 0.1]]) {
-      const length = Math.hypot(...aim), unit = aim.map(value => value / length);
-      const reach = aimedPresentationDirection(forearm, side, unit);
-      assert.ok(angle(reach, unit) < 6, `forearm points at the card (${angle(reach, unit).toFixed(1)}deg off)`);
-      // Straight: upper arm, forearm and hand share one line.
-      for (const bone of [arm, hand]) assert.ok(angle(aimedPresentationDirection(bone, side, unit), reach) < 1e-6, `${bone} is in line`);
+    for (const aim of [null, [side, 0, 0.3], [side * 0.6, 0.7, 0.4], [-side, 0.9, 0], [side * 0.2, -0.8, 0.6]]) {
+      const upper = offeringDirection(arm, side, aim), reach = offeringDirection(forearm, side, aim), palm = offeringDirection(hand, side, aim);
+      // Elbow low by the body: never a raised or straight arm.
+      assert.ok(elevation(upper) < -50, `upper arm hangs (${elevation(upper).toFixed(0)}deg)`);
+      // Forearm reaches level out toward the card's side and in front.
+      assert.ok(Math.abs(elevation(reach)) < 10, `forearm is level (${elevation(reach).toFixed(0)}deg)`);
+      assert.equal(Math.sign(reach[0]), side);
+      assert.ok(reach[2] > 0.3, 'forearm reaches in front of the body');
+      // A bent elbow (not one straight line), and the open hand tips back.
+      const bend = Math.acos(upper.reduce((sum, value, i) => sum + value * reach[i], 0)) * 180 / Math.PI;
+      assert.ok(bend > 60 && bend < 120, `elbow bends ${bend.toFixed(0)}deg`);
+      assert.ok(elevation(palm) > elevation(reach), 'wrist tips back');
     }
-    // A card far above or across the body is reached within a natural range.
-    const [x, y, z] = aimedPresentationDirection(forearm, side, [-side, 0.9, 0]);
-    assert.equal(Math.sign(x), side);
-    assert.ok(Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI <= 50.001);
-    // The supporting arm keeps its resting pose.
-    const other = side > 0 ? 'forearm_stretch_r_038' : 'forearm_stretch_l_016';
-    assert.deepEqual(aimedPresentationDirection(other, side, [side, 0, 0]), presentationDirection(other, side));
+    assert.ok(palmUp(forearm, side) && palmUp(hand, side) && !palmUp(arm, side), 'palm turns up on the offering forearm and hand');
+    // The other arm hangs relaxed at its own side.
+    const other = side > 0 ? 'arm_stretch_r_036' : 'arm_stretch_l_013';
+    assert.ok(!offersWith(other, side) && !palmUp(other.replace('arm_stretch', 'forearm_stretch'), side));
+    const relaxed = offeringDirection(other, side);
+    assert.ok(elevation(relaxed) < -70 && Math.sign(relaxed[0]) === -side, 'other arm relaxed by its side');
   }
 });

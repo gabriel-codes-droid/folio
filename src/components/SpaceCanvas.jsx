@@ -5,6 +5,7 @@ import { Suspense, useRef, useState, useEffect, useCallback, Component } from 'r
 import * as THREE from 'three';
 import { phaseForProgress, spaceJourneyProgress, sceneExitInset, shouldHoldSceneExit, sampleArrival, sampleJourney, smooth } from './journey';
 import { guideView, followScroll, guideAt, sharedFollow } from './guidePath';
+import { PRESENTATION_TURN } from './presentation';
 import { advanceProgress, availableProgress } from './sceneStages';
 import TacticalAstronaut from './TacticalAstronaut';
 import NightSkyEnvironment from './NightSkyEnvironment';
@@ -82,7 +83,9 @@ function GuideController({ progressRef, phase, viewRef }) {
         .unproject(camera).sub(camera.position).normalize();
       worldPosition.current.copy(camera.position).addScaledVector(scratch.ray, view.compact ? 9 : 7.5);
       departure.current.copy(worldPosition.current);
-      yawRef.current = -0.12 + presentationRef.current.side * presentationRef.current.weight * 0.85;
+      // Turn fully toward the card while presenting (PRESENTATION_TURN).
+      const presenting = presentationRef.current.weight;
+      yawRef.current = -0.12 * (1 - presenting) + presentationRef.current.side * presenting * PRESENTATION_TURN;
       // The spot on the card the hand presents, at the guide's own depth.
       if (presentation.point && presentation.side === presentationRef.current.side) {
         scratch.ray.set(presentation.point[0] * 2 - 1, 1 - presentation.point[1] * 2, 0.5)

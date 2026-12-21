@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { sampleJourney, sampleArrival, clamp, smooth } from './journey';
 import { sampleCharacterPose, uprightPitch } from './characterPose';
-import { PRESENTATION_CHAINS, aimedPresentationDirection } from './presentation';
+import { PRESENTATION_CHAINS, offeringDirection, palmUp } from './presentation';
 import { clone as cloneSkinnedScene } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BONE_MAP } from './guideBones';
 import { GuideMotionLoader } from './guideMotion';
@@ -20,6 +20,7 @@ useGLTF.preload(ASTRONAUT_MODEL);
 useLoader.preload(GuideMotionLoader, GUIDE_MOTION);
 
 const BONE_ENTRIES = Object.entries(BONE_MAP);
+const UPRIGHT_BONES = new Set([BONE_MAP.mixamorigNeck, BONE_MAP.mixamorigHead]);
 
 // A lightweight but layered boot-thruster effect. It uses no texture fetches
 // or particle simulation: a white-hot core, cyan combustion shell, blue plume
@@ -193,6 +194,11 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     inverseYaw: new THREE.Quaternion(),
     aimDirection: new THREE.Vector3(),
     presentationDirection: new THREE.Vector3(),
+    palm: new THREE.Vector3(),
+    palmTarget: new THREE.Vector3(),
+    palmCross: new THREE.Vector3(),
+    palmRoll: new THREE.Quaternion(),
+    turn: new THREE.Quaternion(),
     spineHips: new THREE.Vector3(),
     spine: new THREE.Vector3(),
   }), []);
@@ -205,15 +211,28 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     return head.getWorldPosition(new THREE.Vector3()).sub(hips.getWorldPosition(new THREE.Vector3())).normalize();
   }, [sourceRig, sourceBones]);
   // Rest direction of each presenting bone (toward its child) in character
-  // space; each frame rotates it onto the direction toward the card.
+  // space, and for forearms and hands the rest palm normal: the bind pose is
+  // a T-pose with palms down. Each frame rotates them onto the offering pose.
   const presentationRest = useMemo(() => {
     astronaut.updateMatrixWorld(true);
     const rest = {};
-    const start = new THREE.Vector3(), end = new THREE.Vector3();
+    const at = name => targetBones[name]?.getWorldPosition(new THREE.Vector3());
+    const palms = {};
+    for (const [side, hand, middle, thumb, pinky] of [['l', 'hand_l_019', 'middle1_l_021', 'thumb1_l_032', 'pinky1_l_025'],
+      ['r', 'hand_r_041', 'middle1_r_043', 'thumb1_r_054', 'pinky1_r_047']]) {
+      const points = [hand, middle, thumb, pinky].map(at);
+      if (points.some(point => !point)) continue;
+      const fingers = points[1].sub(points[0]).normalize();
+      const across = points[2].sub(points[3]);
+      across.addScaledVector(fingers, -across.dot(fingers)).normalize();
+      // Thumb-side cross fingers is the back of the left hand, the palm of the right.
+      palms[side] = new THREE.Vector3().crossVectors(across, fingers).multiplyScalar(side === 'l' ? -1 : 1);
+    }
     for (const [name, childName] of Object.entries(PRESENTATION_CHAINS)) {
       const bone = targetBones[name], child = targetBones[childName];
       if (!bone || !child || !targetRestWorld[name]) continue;
-      rest[name] = { direction: child.getWorldPosition(end).sub(bone.getWorldPosition(start)).normalize().clone(), world: targetRestWorld[name] };
+      rest[name] = { direction: at(childName).sub(at(name)).normalize(), world: targetRestWorld[name],
+        palm: palms[name.includes('_l_') ? 'l' : 'r'] ?? null };
     }
     return rest;
   }, [astronaut, targetBones, targetRestWorld]);
@@ -352,10 +371,27 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       const armWeight = smooth((presentationWeight - 0.35) / 0.65);
       if (presenting && armWeight > 0) {
         const aim = presentationAim.current && poseScratch.aimDirection.copy(presentationAim.current).toArray();
-        poseScratch.presentationDirection.fromArray(aimedPresentationDirection(targetName, presentationSide, aim));
-        poseScratch.presentation.setFromUnitVectors(presenting.direction, poseScratch.presentationDirection)
-          .multiply(presenting.world).premultiply(poseScratch.presentationYaw);
+        const direction = poseScratch.presentationDirection.fromArray(offeringDirection(targetName, presentationSide, aim));
+        poseScratch.turn.setFromUnitVectors(presenting.direction, direction);
+        poseScratch.presentation.copy(poseScratch.turn).multiply(presenting.world);
+        if (presenting.palm && palmUp(targetName, presentationSide)) {
+          // Roll about the bone's own axis until the palm faces up.
+          const palm = poseScratch.palm.copy(presenting.palm).applyQuaternion(poseScratch.turn);
+          const up = poseScratch.palmTarget.set(0, 1, 0).addScaledVector(direction, -direction.y).normalize();
+          const roll = Math.atan2(poseScratch.palmCross.crossVectors(palm, up).dot(direction), palm.dot(up));
+          poseScratch.presentation.premultiply(poseScratch.palmRoll.setFromAxisAngle(direction, roll));
+        }
+        poseScratch.presentation.premultiply(poseScratch.presentationYaw);
         poseScratch.desiredTargetWorld.slerp(poseScratch.presentation, armWeight);
+      }
+
+      // Hold the neck and head straight while the guide hovers and presents:
+      // the flight clip bows the head into the chest. Their rest pose, turned
+      // only by the guide's facing, stands them vertical and looking ahead;
+      // the authored head motion returns for the descent and landing.
+      if (hoverWeight > 0 && UPRIGHT_BONES.has(targetName)) {
+        poseScratch.presentation.copy(targetBaseWorld).premultiply(poseScratch.presentationYaw);
+        poseScratch.desiredTargetWorld.slerp(poseScratch.presentation, hoverWeight);
       }
 
       // The supplied sit clip assumes a chair. Fold both legs in the SAME
