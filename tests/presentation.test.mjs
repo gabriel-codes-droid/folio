@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { presentationNearDescription, offeringDirection, palmUp, offersWith, PRESENTATION_TURN } from '../src/components/presentation.js';
+import { presentationGoal, presentationNearDescription, offeringDirection, palmUp, offersWith, PRESENTATION_TURN } from '../src/components/presentation.js';
 
 test('presenting points toward nearby copy, never through an occupied card', () => {
   const copy = [{ left: 600, right: 900, top: 300, bottom: 700 }];
@@ -47,4 +47,13 @@ test('the guide offers the card like a presenter, not a pointing or dabbing arm'
     const relaxed = offeringDirection(other, side);
     assert.ok(elevation(relaxed) < -70 && Math.sign(relaxed[0]) === -side, 'other arm relaxed by its side');
   }
+});
+
+test('the guide presents fully or not at all, so arms never blend into a dab', () => {
+  assert.equal(presentationGoal(0, false), 0);
+  assert.equal(presentationGoal(0.2, false), 0);
+  assert.equal(presentationGoal(0.45, false), 1);
+  assert.equal(presentationGoal(0.2, true), 1);
+  assert.equal(presentationGoal(0.05, true), 0);
+  for (let w = 0; w <= 1; w += 0.01) assert.ok([0, 1].includes(presentationGoal(w, w > 0.5)));
 });

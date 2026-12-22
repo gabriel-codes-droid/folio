@@ -35,6 +35,13 @@ export function presentationNearDescription(guide, rectangles, width, height) {
 const normalize = vector => { const length = Math.hypot(...vector) || 1; return vector.map(value => value / length); };
 
 // The body turns this far toward the card it presents (radians).
+// Present fully or not at all: a partial weight blends the hovering clip's
+// raised arms with the offering arm, which reads as a dab. Hysteresis keeps
+// the choice steady while the guide drifts near the threshold.
+export function presentationGoal(nearWeight, presentingNow) {
+  return nearWeight > (presentingNow ? 0.12 : 0.3) ? 1 : 0;
+}
+
 export const PRESENTATION_TURN = Math.PI / 4;
 
 // Is this bone on the arm that offers (the card's side)?

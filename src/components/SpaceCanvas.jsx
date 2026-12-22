@@ -5,7 +5,7 @@ import { Suspense, useRef, useState, useEffect, useCallback, Component } from 'r
 import * as THREE from 'three';
 import { phaseForProgress, spaceJourneyProgress, sceneExitInset, shouldHoldSceneExit, sampleArrival, sampleJourney, smooth } from './journey';
 import { guideView, followScroll, guideAt, sharedFollow } from './guidePath';
-import { PRESENTATION_TURN } from './presentation';
+import { PRESENTATION_TURN, presentationGoal } from './presentation';
 import { advanceProgress, availableProgress } from './sceneStages';
 import TacticalAstronaut from './TacticalAstronaut';
 import NightSkyEnvironment from './NightSkyEnvironment';
@@ -61,7 +61,9 @@ function GuideController({ progressRef, phase, viewRef }) {
     const presentationEase = 1 - Math.exp(-Math.min(delta, 0.05) * 3.5);
     const switchingSide = presentationRef.current.side !== presentation.side;
     const settled = Math.abs(followed.current - view.scroll) < window.innerHeight * 0.03;
-    const targetPresentation = p === 0 && settled && !switchingSide ? presentation.weight : 0;
+    const presentingNow = presentationRef.current.weight > 0.5;
+    const targetPresentation = p === 0 && settled && !switchingSide
+      ? presentationGoal(presentation.weight, presentingNow) : 0;
     presentationRef.current.weight += (targetPresentation - presentationRef.current.weight) * presentationEase;
     if (presentationRef.current.weight < 0.02) presentationRef.current.side = presentation.side;
     const fov = view.compact ? 60 : 52;
