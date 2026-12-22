@@ -219,3 +219,12 @@ body.overflow-x-hidden { overflow-x: clip; }
   .guide-poster img { translate: -25.17% -63.42%; }
 }
 @media (prefers-reduced-motion: reduce) { .guide-poster, .guide-poster img { animation: none; transition: opacity .3s ease; } }
+
+/* Quick paths for visitors who will not scroll the whole journey. */
+.nav-links { display: flex; align-items: center; gap: 28px; }
+.editorial .nav-links a, .editorial .nav-links button { font: 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+  color: #c9cfd1; background: none; border: 0; padding: 6px 0; cursor: pointer; transition: color .25s; }
+.editorial .nav-links a:hover, .editorial .nav-links button:hover { color: #fff; }
+.editorial .nav-links button:focus-visible { outline: 2px solid #63c7ff; outline-offset: 6px; }
+@media (max-width: 760px) { .nav-links .nav-edition { display: none; } .nav-links { gap: 18px; } }
+@media (max-width: 420px) { .nav-links { gap: 12px; } .editorial .nav-links a, .editorial .nav-links button { font-size: 10px; letter-spacing: .04em; } }
