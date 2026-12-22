@@ -206,16 +206,25 @@ body.overflow-x-hidden { overflow-x: clip; }
    the intro script in px, and scaled with viewport height like the 3D camera.
    Its feet anchor matches the 3D model's origin. Never mirrored: a flat
    image flipping sides reads as a card flip; only the live 3D guide turns. */
-.guide-poster { position: fixed; left: 0; top: 0; z-index: 5; height: 31.444vh; height: 31.444dvh;
+.guide-poster { position: fixed; left: 0; top: 0; z-index: 5; height: 26.9vh; height: 26.9dvh;
   translate: var(--guide-x, 34vw) var(--guide-y, 80vh); pointer-events: none;
   transition: opacity .6s ease; }
-.guide-poster img { display: block; width: auto; height: 100%; translate: -37.65% -85.69%;
+.guide-poster img { display: block; width: auto; height: 100%; translate: -50% -98%;
   animation: guide-hover 4.5s ease-in-out infinite; }
 .guide-poster.is-away, .guide-poster.is-live { opacity: 0; }
 .guide-poster.is-live img { animation-play-state: paused; }
 @keyframes guide-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2%); } }
 @media (max-width: 699px) {
-  .guide-poster { height: 15.166vh; height: 15.166dvh; translate: var(--guide-x, 22vw) var(--guide-y, 72vh); }
-  .guide-poster img { translate: -25.17% -63.42%; }
+  .guide-poster { height: 9.62vh; height: 9.62dvh; translate: var(--guide-x, 22vw) var(--guide-y, 72vh); }
+  .guide-poster img { translate: -50% -98%; }
 }
 @media (prefers-reduced-motion: reduce) { .guide-poster, .guide-poster img { animation: none; transition: opacity .3s ease; } }
+
+/* Quick paths for visitors who will not scroll the whole journey. */
+.nav-links { display: flex; align-items: center; gap: 28px; }
+.editorial .nav-links a, .editorial .nav-links button { font: 12px var(--font-mono); letter-spacing: .08em; text-transform: uppercase;
+  color: #c9cfd1; background: none; border: 0; padding: 6px 0; cursor: pointer; transition: color .25s; }
+.editorial .nav-links a:hover, .editorial .nav-links button:hover { color: #fff; }
+.editorial .nav-links button:focus-visible { outline: 2px solid #63c7ff; outline-offset: 6px; }
+@media (max-width: 760px) { .nav-links .nav-edition { display: none; } .nav-links { gap: 18px; } }
+@media (max-width: 420px) { .nav-links { gap: 12px; } .editorial .nav-links a, .editorial .nav-links button { font-size: 10px; letter-spacing: .04em; } }

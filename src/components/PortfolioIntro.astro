@@ -7,13 +7,18 @@ const nameLines = ['N.MANDRAKE', 'GABRIEL'];
   <SonarGrid background baseOpacity={0.12} amplitude={1.1} maxWaveOpacity={0.35} client:load />
   <nav class="site-nav wrap" aria-label="Main navigation">
     <a class="wordmark monogram" href="#top" aria-label="N. Mandrake Gabriel — home">N.MG<span aria-hidden="true">.</span></a>
-    <span class="nav-edition">PORTFOLIO / {new Date().getFullYear()}</span>
+    <div class="nav-links">
+      <a href="#work">Work</a>
+      <button type="button" data-open-projects aria-haspopup="dialog">All projects</button>
+      <a href="#contact">Contact</a>
+      <span class="nav-edition" aria-hidden="true">PORTFOLIO / {new Date().getFullYear()}</span>
+    </div>
   </nav>
   <!-- A still of the guide, rendered from the live scene, travels the same
        path until the 3D version (several MB) is ready, then they crossfade. -->
   <picture class="guide-poster" aria-hidden="true">
     <source media="(max-width: 699px)" srcset="/images/guide-poster-compact.webp" />
-    <img src="/images/guide-poster.webp" alt="" width="192" height="283" fetchpriority="high" decoding="async" />
+    <img src="/images/guide-poster.webp" alt="" width="414" height="566" fetchpriority="high" decoding="async" />
   </picture>
   <section class="hero wrap" id="about">
       <p class="eyebrow">01 / INTRODUCTION</p>

@@ -6,9 +6,9 @@ export const SCENE_ASSETS = [
     "version": "da8b23ca60723b58"
   },
   {
-    "url": "/models/bot_mecha_warrior.glb",
-    "bytes": 2522788,
-    "version": "50aec9c1c29e09a1"
+    "url": "/models/guide-astronaut.glb",
+    "bytes": 733432,
+    "version": "9127bc1c51a8b63d"
   },
   {
     "url": "/models/guide-motion.bin",

@@ -2,7 +2,7 @@
 // public/models/guide-motion.bin, read by src/components/guideMotion.js.
 //
 // Keeps the idle file's whole node hierarchy (its rest pose is the retarget
-// reference) and, per clip, only the rotation tracks of the bones the mecha
+// reference) and, per clip, only the rotation tracks of the bones the guide
 // follows (BONE_MAP): the guide copies world rotations of those bones alone,
 // and their ancestors are themselves mapped. Meshes, position, scale and
 // finger tracks never reach the screen. Run: node scripts/bake-guide-motion.mjs

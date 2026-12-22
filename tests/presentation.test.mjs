@@ -26,7 +26,8 @@ test('the guide offers the card like a presenter, not a pointing or dabbing arm'
   const elevation = ([x, y, z]) => Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI;
   assert.equal(PRESENTATION_TURN, Math.PI / 4, 'turns 45 degrees toward the card');
   for (const side of [1, -1]) {
-    const [arm, forearm, hand] = side > 0 ? ['arm_stretch_l_013', 'forearm_stretch_l_016', 'hand_l_019'] : ['arm_stretch_r_036', 'forearm_stretch_r_038', 'hand_r_041'];
+    const s = side > 0 ? 'l' : 'r';
+    const [arm, forearm, hand] = ['arm', 'forearm', 'hand'].map(role => ({ role, side: s }));
     for (const aim of [null, [side, 0, 0.3], [side * 0.6, 0.7, 0.4], [-side, 0.9, 0], [side * 0.2, -0.8, 0.6]]) {
       const upper = offeringDirection(arm, side, aim), reach = offeringDirection(forearm, side, aim), palm = offeringDirection(hand, side, aim);
       // Elbow low by the body: never a raised or straight arm.
@@ -42,8 +43,8 @@ test('the guide offers the card like a presenter, not a pointing or dabbing arm'
     }
     assert.ok(palmUp(forearm, side) && palmUp(hand, side) && !palmUp(arm, side), 'palm turns up on the offering forearm and hand');
     // The other arm hangs relaxed at its own side.
-    const other = side > 0 ? 'arm_stretch_r_036' : 'arm_stretch_l_013';
-    assert.ok(!offersWith(other, side) && !palmUp(other.replace('arm_stretch', 'forearm_stretch'), side));
+    const other = { role: 'arm', side: side > 0 ? 'r' : 'l' };
+    assert.ok(!offersWith(other, side) && !palmUp({ ...other, role: 'forearm' }, side));
     const relaxed = offeringDirection(other, side);
     assert.ok(elevation(relaxed) < -70 && Math.sign(relaxed[0]) === -side, 'other arm relaxed by its side');
   }
@@ -56,4 +57,12 @@ test('the guide presents fully or not at all, so arms never blend into a dab', (
   assert.equal(presentationGoal(0.2, true), 1);
   assert.equal(presentationGoal(0.05, true), 0);
   for (let w = 0; w <= 1; w += 0.01) assert.ok([0, 1].includes(presentationGoal(w, w > 0.5)));
+});
+
+test('the guide character describes a full presenting arm on each side', async () => {
+  const { PRESENTATION_CHAINS } = await import('../src/components/presentation.js');
+  for (const side of ['l', 'r']) {
+    const roles = Object.values(PRESENTATION_CHAINS).filter(bone => bone.side === side).map(bone => bone.role);
+    assert.ok(roles.includes('arm') && roles.includes('forearm'), `${side} arm and forearm present`);
+  }
 });

@@ -6,21 +6,24 @@ import { sampleJourney, sampleArrival, clamp, smooth } from './journey';
 import { sampleCharacterPose, uprightPitch } from './characterPose';
 import { PRESENTATION_CHAINS, offeringDirection, palmUp } from './presentation';
 import { clone as cloneSkinnedScene } from 'three/examples/jsm/utils/SkeletonUtils.js';
-import { BONE_MAP } from './guideBones';
+import { BONE_MAP, GUIDE_CHARACTER } from './guideBones';
 import { GuideMotionLoader } from './guideMotion';
 import {
   MOON_SEAT_POSITION,
 } from './sceneConstants';
 
-const ASTRONAUT_MODEL = '/models/bot_mecha_warrior.glb';
+const ASTRONAUT_MODEL = GUIDE_CHARACTER.model;
 const GUIDE_MOTION = '/models/guide-motion.bin';
-const CHARACTER_SCALE = 0.68;
+const CHARACTER_SCALE = GUIDE_CHARACTER.scale;
+// Boot flame size in the character's own units (it stands about 2.4 tall).
+const FLAME_SIZE = 0.9;
 
 useGLTF.preload(ASTRONAUT_MODEL);
 useLoader.preload(GuideMotionLoader, GUIDE_MOTION);
 
-const BONE_ENTRIES = Object.entries(BONE_MAP);
-const UPRIGHT_BONES = new Set([BONE_MAP.mixamorigNeck, BONE_MAP.mixamorigHead]);
+const BONE_ENTRIES = Object.entries(BONE_MAP).filter(([, target]) => target);
+const UPRIGHT_BONES = new Set(GUIDE_CHARACTER.neck);
+const [LEFT_FOOT, RIGHT_FOOT] = GUIDE_CHARACTER.feet;
 
 // A lightweight but layered boot-thruster effect. It uses no texture fetches
 // or particle simulation: a white-hot core, cyan combustion shell, blue plume
@@ -126,17 +129,25 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       const tunedMaterials = materials.map((material) => {
         const tuned = material.clone();
-        const isVisor = tuned.name === 'HEAD_1032';
-        tuned.roughness = isVisor ? 0.38 : 0.95;
-        tuned.metalness = isVisor ? 0.1 : 0.2;
-        tuned.envMapIntensity = isVisor ? 0.35 : 0.1;
-        if (tuned.emissive) {
-          tuned.emissiveIntensity = 0;
-        }
+        // A soft, matte suit that still picks up the night-sky reflections.
+        tuned.roughness = 0.72;
+        tuned.metalness = 0.08;
+        tuned.envMapIntensity = 0.45;
         return tuned;
       });
       object.material = Array.isArray(object.material) ? tunedMaterials : tunedMaterials[0];
     });
+    for (const name of GUIDE_CHARACTER.hidden) {
+      const prop = clone.getObjectByName(name);
+      if (prop) prop.removeFromParent();
+    }
+    // Carry the IK-driven feet on the lower legs (keeping their bind pose),
+    // so the retargeted leg rotations move them.
+    clone.updateMatrixWorld(true);
+    for (const [footName, legName] of Object.entries(GUIDE_CHARACTER.feetParents)) {
+      const foot = clone.getObjectByName(footName), leg = clone.getObjectByName(legName);
+      if (foot && leg) leg.attach(foot);
+    }
     return clone;
   }, [scene]);
 
@@ -165,7 +176,8 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       return [name, quaternion];
     }));
   }, [sourceRig, sourceBones]);
-  const targetRestWorld = useMemo(() => {
+  // The astronaut's bind pose, in its own space.
+  const targetBindWorld = useMemo(() => {
     astronaut.updateMatrixWorld(true);
     return Object.fromEntries(BONE_ENTRIES.map(([, targetName]) => {
       const bone = targetBones[targetName];
@@ -175,6 +187,21 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       return [targetName, quaternion];
     }));
   }, [astronaut, targetBones]);
+  // The rest pose the clips are retargeted from: the bind pose with each limb
+  // turned onto the source rig's T-pose direction (the astronaut is modelled
+  // in an A-pose; copying rotations as-is would lower every arm by ~45°).
+  const targetRestWorld = useMemo(() => {
+    sourceRig.updateMatrixWorld(true);
+    const at = (root, name) => root.getObjectByName(name)?.getWorldPosition(new THREE.Vector3());
+    const rest = { ...targetBindWorld };
+    for (const [name, [child, sourceName, sourceChild]] of Object.entries(GUIDE_CHARACTER.restAlign)) {
+      const from = at(astronaut, child)?.sub(at(astronaut, name));
+      const to = at(sourceRig, sourceChild)?.sub(at(sourceRig, sourceName));
+      if (!from || !to || !rest[name]) continue;
+      rest[name] = new THREE.Quaternion().setFromUnitVectors(from.normalize(), to.normalize()).multiply(rest[name]);
+    }
+    return rest;
+  }, [astronaut, sourceRig, targetBindWorld]);
   const poseScratch = useMemo(() => ({
     sourceWorld: new THREE.Quaternion(),
     sourceRestWorldInverse: new THREE.Quaternion(),
@@ -218,9 +245,8 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     const rest = {};
     const at = name => targetBones[name]?.getWorldPosition(new THREE.Vector3());
     const palms = {};
-    for (const [side, hand, middle, thumb, pinky] of [['l', 'hand_l_019', 'middle1_l_021', 'thumb1_l_032', 'pinky1_l_025'],
-      ['r', 'hand_r_041', 'middle1_r_043', 'thumb1_r_054', 'pinky1_r_047']]) {
-      const points = [hand, middle, thumb, pinky].map(at);
+    for (const [side, [knuckle, tip, thumb, pinky]] of Object.entries(GUIDE_CHARACTER.palms)) {
+      const points = [knuckle, tip, thumb, pinky].map(at);
       if (points.some(point => !point)) continue;
       const fingers = points[1].sub(points[0]).normalize();
       const across = points[2].sub(points[3]);
@@ -228,14 +254,13 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       // Thumb-side cross fingers is the back of the left hand, the palm of the right.
       palms[side] = new THREE.Vector3().crossVectors(across, fingers).multiplyScalar(side === 'l' ? -1 : 1);
     }
-    for (const [name, childName] of Object.entries(PRESENTATION_CHAINS)) {
-      const bone = targetBones[name], child = targetBones[childName];
-      if (!bone || !child || !targetRestWorld[name]) continue;
-      rest[name] = { direction: at(childName).sub(at(name)).normalize(), world: targetRestWorld[name],
-        palm: palms[name.includes('_l_') ? 'l' : 'r'] ?? null };
+    for (const [name, chain] of Object.entries(PRESENTATION_CHAINS)) {
+      if (!targetBones[name] || !targetBones[chain.child] || !targetBindWorld[name]) continue;
+      rest[name] = { chain, direction: at(chain.child).sub(at(name)).normalize(), world: targetBindWorld[name],
+        palm: palms[chain.side] ?? null };
     }
     return rest;
-  }, [astronaut, targetBones, targetRestWorld]);
+  }, [astronaut, targetBones, targetBindWorld]);
   // Smoothed aim toward the presented card, in character space (null: none).
   const presentationAim = useRef(null);
   const targetPoseWorld = useRef({});
@@ -272,8 +297,8 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     // point lights give the boots and nearby leg armour a cyan lift.
     const thrust = (1 - arrival.touchdown) * (phase === 'hovering' ? 0.55 : 0.9);
     const thrustActive = thrust > 0.001;
-    const leftFoot = targetBones['foot_l_059'];
-    const rightFoot = targetBones['foot_r_067'];
+    const leftFoot = targetBones[LEFT_FOOT];
+    const rightFoot = targetBones[RIGHT_FOOT];
     [leftFoot, rightFoot].forEach((foot, index) => {
       const flame = foot?.getObjectByName('bootFlame');
       if (!flame) return;
@@ -309,7 +334,8 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     poseScratch.presentationYaw.setFromAxisAngle(THREE.Object3D.DEFAULT_UP, yaw);
     // Aim the raised arm from its shoulder at the exact spot on the card.
     const presentedTarget = presentationRef?.current.target;
-    const raisedShoulder = targetBones[presentationSide > 0 ? 'arm_stretch_l_013' : 'arm_stretch_r_036'];
+    const raisedShoulder = targetBones[Object.keys(PRESENTATION_CHAINS).find(name =>
+      PRESENTATION_CHAINS[name].role === 'arm' && PRESENTATION_CHAINS[name].side === (presentationSide > 0 ? 'l' : 'r'))];
     if (presentationWeight > 0 && presentedTarget && raisedShoulder) {
       raisedShoulder.getWorldPosition(poseScratch.shoulder);
       poseScratch.aimWorld.copy(presentedTarget).sub(poseScratch.shoulder).normalize()
@@ -371,10 +397,10 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       const armWeight = smooth((presentationWeight - 0.35) / 0.65);
       if (presenting && armWeight > 0) {
         const aim = presentationAim.current && poseScratch.aimDirection.copy(presentationAim.current).toArray();
-        const direction = poseScratch.presentationDirection.fromArray(offeringDirection(targetName, presentationSide, aim));
+        const direction = poseScratch.presentationDirection.fromArray(offeringDirection(presenting.chain, presentationSide, aim));
         poseScratch.turn.setFromUnitVectors(presenting.direction, direction);
         poseScratch.presentation.copy(poseScratch.turn).multiply(presenting.world);
-        if (presenting.palm && palmUp(targetName, presentationSide)) {
+        if (presenting.palm && palmUp(presenting.chain, presentationSide)) {
           // Roll about the bone's own axis until the palm faces up.
           const palm = poseScratch.palm.copy(presenting.palm).applyQuaternion(poseScratch.turn);
           const up = poseScratch.palmTarget.set(0, 1, 0).addScaledVector(direction, -direction.y).normalize();
@@ -397,10 +423,10 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       // The supplied sit clip assumes a chair. Fold both legs in the SAME
       // character-space plane for the moon floor; local bone axes differ
       // left/right, so applying identical local bends caused crossed legs.
-      if (seatedWeight > 0 && /^(thigh_stretch|leg_stretch|foot_|toes_01)/.test(targetName)) {
+      if (seatedWeight > 0 && /^(UpperLeg|LowerLeg|Foot)\./.test(targetName)) {
         poseScratch.floorLeg.copy(targetBaseWorld);
-        if (targetName.startsWith('thigh_stretch')) poseScratch.floorLeg.premultiply(seatedHipBend);
-        if (targetName.startsWith('leg_stretch')) poseScratch.floorLeg.premultiply(seatedKneeBend);
+        if (targetName.startsWith('UpperLeg')) poseScratch.floorLeg.premultiply(seatedHipBend);
+        if (targetName.startsWith('LowerLeg')) poseScratch.floorLeg.premultiply(seatedKneeBend);
         poseScratch.floorLeg.premultiply(poseScratch.wrapperWorld);
         poseScratch.desiredTargetWorld.slerp(poseScratch.floorLeg, seatedWeight);
       }
@@ -427,8 +453,8 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
 
     group.current.updateMatrixWorld(true);
     if (phase === 'landing') {
-      const left = targetBones['toes_01_l_060'];
-      const right = targetBones['toes_01_r_068'];
+      const left = targetBones[LEFT_FOOT];
+      const right = targetBones[RIGHT_FOOT];
       if (left && right) {
         left.getWorldPosition(movementScratch.leftToe);
         right.getWorldPosition(movementScratch.rightToe);
@@ -440,7 +466,7 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
     }
     // Settle the pelvis onto the moon while the legs fold in parallel.
     if (seatedWeight > 0) {
-      const contactNames = ['root_x_03'];
+      const contactNames = [GUIDE_CHARACTER.seat];
       let lowest = Infinity;
       for (const name of contactNames) {
         const bone = targetBones[name];
@@ -460,11 +486,20 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
   }, -2);
 
   useEffect(() => {
-    const leftFoot = astronaut.getObjectByName('foot_l_059');
-    const rightFoot = astronaut.getObjectByName('foot_r_067');
-    [leftFoot, rightFoot].forEach((foot) => {
+    astronaut.updateMatrixWorld(true);
+    const footRotation = new THREE.Quaternion(), footScale = new THREE.Vector3();
+    GUIDE_CHARACTER.feet.map(name => astronaut.getObjectByName(name)).forEach((foot) => {
       if (!foot || foot.getObjectByName('bootFlame')) return;
       const flame = createBootFlame();
+      // Point the exhaust straight down in the bind pose and size it in the
+      // character's units, whatever the foot bone's own axes and scale.
+      foot.getWorldQuaternion(footRotation).invert();
+      foot.getWorldScale(footScale);
+      for (const part of [flame, flame.userData.light]) {
+        part.quaternion.copy(footRotation);
+        part.scale.setScalar(FLAME_SIZE / footScale.x);
+      }
+      flame.userData.light.position.set(0, -0.18 * FLAME_SIZE, 0).applyQuaternion(footRotation).divideScalar(footScale.x);
       foot.add(flame, flame.userData.light);
     });
   }, [astronaut]);

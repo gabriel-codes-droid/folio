@@ -3,6 +3,7 @@ export const PROJECTS = [
   {
     name: 'Healthcare',
     url: 'https://healthcare-referral-syst-8e790.web.app/',
+    screenshot: '/images/projects/healthcare.webp',
     description: 'A healthcare referral system connecting clinics and patients. It brings the referral process into a digital workflow, with the aim of reducing back-and-forth communication and making the path to care easier to follow.',
     number: '01',
     title: 'HEALTHCARE REFERRAL',
@@ -14,6 +15,7 @@ export const PROJECTS = [
   {
     name: 'DineConnect',
     url: 'https://dineconnect-36bc7.web.app/',
+    screenshot: '/images/projects/dineconnect.webp',
     description: 'A food platform connecting people with restaurants through an accessible digital experience. The project focuses on bringing restaurant discovery and the food-service experience together in one approachable interface.',
     number: '02',
     title: 'DINECONNECT',
@@ -25,6 +27,7 @@ export const PROJECTS = [
   {
     name: 'Kartz',
     url: 'https://kartz-a40d9.web.app/',
+    screenshot: '/images/projects/kartz.webp',
     description: 'An art marketplace for discovering creative work and connecting artists with buyers. It gives artwork a dedicated digital setting, helping visitors explore what artists create and find work that interests them.',
     number: '03',
     title: 'KARTZ',
@@ -36,6 +39,7 @@ export const PROJECTS = [
   {
     name: 'Dashboard',
     url: 'https://personal-management-dash-9b45a.web.app/',
+    screenshot: '/images/projects/dashboard.webp',
     description: 'A personal dashboard bringing everyday work and project management into one place. It is designed around a clearer overview of ongoing work, reducing the need to switch between separate tools to stay organized.',
     number: '04',
     title: 'DASHBOARD',
