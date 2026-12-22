@@ -5,6 +5,8 @@ import vercel from '@astrojs/vercel';
 
 // https://astro.build/config
 export default defineConfig({
+  // Absolute URLs for link previews (og:image, og:url). Change when a custom domain is added.
+  site: 'https://folio-azure-mu.vercel.app',
   output: 'server',
   adapter: vercel(),
   session: false,
