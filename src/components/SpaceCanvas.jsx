@@ -10,7 +10,7 @@ import { advanceProgress, availableProgress } from './sceneStages';
 import TacticalAstronaut from './TacticalAstronaut';
 import NightSkyEnvironment from './NightSkyEnvironment';
 import SceneReady, { AssetProgress, reportBoot } from './SceneReady';
-import { MOON_CENTER, MOON_RADIUS, GUIDE_CAMERA_POSITION, GUIDE_CAMERA_LOOK,
+import { MOON_CENTER, MOON_RADIUS, PLANET_ROW_Y, PLANET_ROW_Z, GUIDE_CAMERA_POSITION, GUIDE_CAMERA_LOOK,
   GALLERY_CAMERA_POSITION, GALLERY_CAMERA_LOOK, JOURNEY_SCROLL_HEIGHT } from './sceneConstants';
 
 class SceneErrorBoundary extends Component {
@@ -102,6 +102,29 @@ function GuideController({ progressRef, phase, viewRef }) {
     journeyProgressRef={progressRef} worldPositionRef={worldPosition} controlledYawRef={yawRef} presentationRef={presentationRef} />;
 }
 
+// The moon and planets ride up with the star field while the space section
+// scrolls in. Drawn on the fixed canvas above the page, they would otherwise
+// sit over the editorial content still on screen, which then appeared to
+// slide behind them. Shifted along the camera's up axis by the section's top
+// edge, measured at the planet row's depth.
+function MoonEntry({ rootRef, entryRef }) {
+  const { camera, size } = useThree();
+  const scratch = useRef({ forward: new THREE.Vector3(), up: new THREE.Vector3(), offset: new THREE.Vector3(), row: new THREE.Vector3(0, PLANET_ROW_Y, PLANET_ROW_Z) });
+  useFrame(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    const { forward, up, offset, row } = scratch.current;
+    const pixels = entryRef.current;
+    if (pixels <= 0) { root.position.set(0, 0, 0); return; }
+    camera.getWorldDirection(forward);
+    up.copy(camera.up).applyQuaternion(camera.quaternion);
+    const depth = Math.max(1, offset.subVectors(row, camera.position).dot(forward));
+    const unitsPerPixel = 2 * depth * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) / size.height;
+    root.position.copy(up).multiplyScalar(-pixels * unitsPerPixel);
+  }, -2);
+  return null;
+}
+
 function useMemoVectors() {
   const ref = useRef(null);
   if (!ref.current) ref.current = { ray: new THREE.Vector3(), look: new THREE.Vector3(),
@@ -114,6 +137,7 @@ export default function SpaceCanvas({ initialProgress = 0, onStagePrepared, stag
   const regionRef = useRef(null);
   const canvasShellRef = useRef(null);
   const moonRoot = useRef(null);
+  const entryRef = useRef(0);
   const desired = useRef(0);
   const actual = useRef(0);
   const viewRef = useRef({ guide: [0.34, 0.80], compact: false });
@@ -159,6 +183,7 @@ export default function SpaceCanvas({ initialProgress = 0, onStagePrepared, stag
       if (canvasShellRef.current) {
         canvasShellRef.current.style.clipPath = `inset(0px 0px ${sceneExitInset(section.bottom, height)}px 0px)`;
       }
+      entryRef.current = Math.max(0, section.top);
       setInSpace(section.top <= height * 0.85 && section.bottom > 0);
       setActive(section.bottom > 0);
     };
@@ -229,6 +254,7 @@ export default function SpaceCanvas({ initialProgress = 0, onStagePrepared, stag
             and warmed once the guide moves: preparing both at once made the
             guide wait several seconds for a section the visitor hasn't reached. */}
         {MoonScene && ready && <SceneErrorBoundary onError={handleStageError}><Suspense fallback={null}>
+          <MoonEntry rootRef={moonRoot} entryRef={entryRef} />
           <group ref={moonRoot}><group visible={inSpace && !!readyStages.moon}>
             <MoonScene moonPosition={MOON_CENTER} moonRadius={MOON_RADIUS} planetsVisible
               labelsVisible={gallery} onSelect={setSelectedProject} />
