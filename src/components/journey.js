@@ -60,11 +60,12 @@ export function sampleJourney(progress, position, departure = [3, MOON_SEAT_POSI
   return -0.12 + (facing + 0.12) * smooth(p / 0.45);
 }
 
-// Screen positions live in the open areas beside the name and between cards.
+// Screen positions live in the open areas beside the name and between cards
+// (held there, beside the cards, for the whole time they are on screen).
 export function sampleGuide(scroll, stops, compact = false) {
   const anchors = compact
-    ? [[0.22, 0.72], [0.24, 0.65], [0.24, 0.65], [0.52, 0.60], [0.22, 0.60], [0.22, 0.65]]
-    : [[0.34, 0.80], [0.28, 0.65], [0.28, 0.65], [0.58, 0.60], [0.24, 0.60], [0.24, 0.72]];
+    ? [[0.22, 0.72], [0.24, 0.65], [0.24, 0.65], [0.52, 0.60], [0.52, 0.60], [0.22, 0.60], [0.22, 0.65]]
+    : [[0.34, 0.80], [0.28, 0.65], [0.28, 0.65], [0.58, 0.60], [0.58, 0.60], [0.24, 0.60], [0.24, 0.72]];
   for (let i = 0; i < stops.length - 1; i++) {
     if (scroll <= stops[i + 1]) {
       const t = smooth((scroll - stops[i]) / Math.max(1, stops[i + 1] - stops[i]));

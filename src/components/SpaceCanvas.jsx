@@ -60,7 +60,11 @@ function GuideController({ progressRef, phase, viewRef }) {
     const presentation = view.presentation || { weight: 0, side: 1 };
     const presentationEase = 1 - Math.exp(-Math.min(delta, 0.05) * 3.5);
     const switchingSide = presentationRef.current.side !== presentation.side;
-    const settled = Math.abs(followed.current - view.scroll) < window.innerHeight * 0.03;
+    // Settled when the guide's own spot on screen is (nearly) where the scroll
+    // puts it: while it holds beside the cards, scrolling does not move it,
+    // so it keeps presenting as each card passes.
+    const [followedX, followedY] = guideAt(followed.current, view), [goalX, goalY] = guideAt(view.scroll, view);
+    const settled = Math.hypot(followedX - goalX, followedY - goalY) < 0.012;
     const presentingNow = presentationRef.current.weight > 0.5;
     const targetPresentation = p === 0 && settled && !switchingSide
       ? presentationGoal(presentation.weight, presentingNow) : 0;

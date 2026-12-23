@@ -4,16 +4,18 @@ import { presentationNearDescription } from './presentation.js';
 // Where the guide sits on screen for the current scroll, shared by the live
 // 3D guide and its still placeholder so both follow exactly the same path.
 // Stay in the outer margin until hero copy has passed, then cross into the
-// gap between cards. Leave that gap only after the last card passes.
+// gap between cards while the section heading scrolls up, before any card
+// reaches the guide: it never walks across a card. Hold in that gap, beside
+// the cards, presenting each as it passes; leave only after they are gone.
 export function guideView() {
   const height = window.innerHeight;
   const scroll = window.scrollY;
   const services = document.getElementById('services')?.getBoundingClientRect();
   const work = document.getElementById('work')?.getBoundingClientRect();
   const hero = document.getElementById('about')?.getBoundingClientRect();
-  const stops = [0, height * 0.25, (hero?.bottom || height) + scroll,
-    (services?.top || 0) + scroll + height * 0.7,
-    (services?.bottom || 0) + scroll, (work?.top || 0) + scroll + height * 0.4];
+  const heroBottom = (hero?.bottom || height) + scroll, servicesBottom = (services?.bottom || 0) + scroll;
+  const stops = [0, height * 0.25, heroBottom - height * 0.5, heroBottom,
+    servicesBottom - height * 0.35, servicesBottom, (work?.top || 0) + scroll + height * 0.4];
   for (let i = 1; i < stops.length; i++) stops[i] = Math.max(stops[i], stops[i - 1] + 1);
   const compact = window.innerWidth < 700;
   const guide = sampleGuide(scroll, stops, compact);
