@@ -4,7 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { sampleJourney, sampleArrival, clamp, smooth } from './journey';
 import { sampleCharacterPose, uprightPitch } from './characterPose';
-import { PRESENTATION_CHAINS, offeringDirection, palmUp } from './presentation';
+import { PRESENTATION_CHAINS, offeringDirection, palmOpen } from './presentation';
 import { clone as cloneSkinnedScene } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { BONE_MAP, GUIDE_CHARACTER } from './guideBones';
 import { GuideMotionLoader } from './guideMotion';
@@ -22,7 +22,7 @@ useGLTF.preload(ASTRONAUT_MODEL);
 useLoader.preload(GuideMotionLoader, GUIDE_MOTION);
 
 const BONE_ENTRIES = Object.entries(BONE_MAP).filter(([, target]) => target);
-const UPRIGHT_BONES = new Set(GUIDE_CHARACTER.neck);
+const UPRIGHT_BONES = new Set(GUIDE_CHARACTER.upright);
 const SEATED_LEGS = new Set(Object.values(GUIDE_CHARACTER.legs).flat());
 const [LEFT_FOOT, RIGHT_FOOT] = GUIDE_CHARACTER.feet;
 
@@ -402,11 +402,14 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
         const direction = poseScratch.presentationDirection.fromArray(offeringDirection(presenting.chain, presentationSide, aim));
         poseScratch.turn.setFromUnitVectors(presenting.direction, direction);
         poseScratch.presentation.copy(poseScratch.turn).multiply(presenting.world);
-        if (presenting.palm && palmUp(presenting.chain, presentationSide)) {
-          // Roll about the bone's own axis until the palm faces up.
+        // Roll about the bone's own axis until the palm faces up; fade the
+        // roll out as the bone nears vertical, where "up" has no direction.
+        const palmWeight = presenting.palm ? palmOpen(presenting.chain, presentationSide, aim)
+          * smooth((0.95 - Math.abs(direction.y)) / 0.15) : 0;
+        if (palmWeight > 0) {
           const palm = poseScratch.palm.copy(presenting.palm).applyQuaternion(poseScratch.turn);
           const up = poseScratch.palmTarget.set(0, 1, 0).addScaledVector(direction, -direction.y).normalize();
-          const roll = Math.atan2(poseScratch.palmCross.crossVectors(palm, up).dot(direction), palm.dot(up));
+          const roll = palmWeight * Math.atan2(poseScratch.palmCross.crossVectors(palm, up).dot(direction), palm.dot(up));
           poseScratch.presentation.premultiply(poseScratch.palmRoll.setFromAxisAngle(direction, roll));
         }
         poseScratch.presentation.premultiply(poseScratch.presentationYaw);

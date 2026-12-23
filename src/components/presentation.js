@@ -41,7 +41,6 @@ export function presentationGoal(nearWeight, presentingNow) {
 
 export const PRESENTATION_TURN = Math.PI / 4;
 
-const ARM_REACH_COS = Math.cos(Math.PI / 6), ARM_REACH_SIN = Math.sin(Math.PI / 6);
 
 // Is this bone (a chain entry: { role, side }) on the arm that offers, the
 // one on the card's side?
@@ -50,26 +49,48 @@ export const offersWith = (bone, side) => bone.side === (side > 0 ? 'l' : 'r');
 // The palm faces up on the offering forearm and hand.
 export const palmUp = (bone, side) => offersWith(bone, side) && (bone.role === 'forearm' || bone.role === 'hand');
 
-// A presenter's "here it is" offering, in character space (x toward the
-// card's side when side > 0, y up, z forward). The whole offering arm reaches
-// out toward the card below shoulder height, the elbow softly bent, the
-// forearm level and the hand open palm-up, tipped slightly back; the other
-// arm hangs relaxed. `aim` (unit direction from the shoulder to the card)
-// steers where the arm reaches, held in front of the body and toward the
-// card's side.
+const DEG = Math.PI / 180;
+const fromElevation = (x, z, degrees) => [x * Math.cos(degrees * DEG), Math.sin(degrees * DEG), z * Math.cos(degrees * DEG)];
+const mix = (a, b, t) => normalize(a.map((value, i) => value + (b[i] - value) * t));
+
+// How far the card sits above the shoulder, as a 0..1 "raise": 0 for a card
+// at or below shoulder height, 1 once it is about 45 degrees up.
+export function presentationRaise(aim) {
+  if (!aim) return 0;
+  const [, y] = normalize(aim);
+  return smooth((Math.asin(Math.max(-1, Math.min(1, y))) / DEG - 10) / 35);
+}
+
+// How much each palm turns up (0..1): fully on the offering forearm and hand;
+// on the other hand only as it opens into the low welcoming gesture.
+export function palmOpen(bone, side, aim = null) {
+  if (bone.role !== 'forearm' && bone.role !== 'hand') return 0;
+  return offersWith(bone, side) ? 1 : presentationRaise(aim);
+}
+
+// A presenter's "here it is" gesture, in character space (x toward the
+// card's side when side > 0, y up, z forward), always standing upright.
+// For a card at shoulder height or below, the offering arm reaches out toward
+// it below the shoulder, elbow softly bent, forearm level and hand open
+// palm-up, tipped slightly back, while the other arm hangs relaxed. For a card
+// above, the upper arm lifts to about level and the forearm and open hand rise
+// toward it, while the other hand opens low and palm-up at its own side: the
+// two-handed "look up there" of a presenter. `aim` (unit direction from the
+// shoulder to the card) steers both the heading and the raise.
 export function offeringDirection(bone, side, aim = null) {
+  const raise = presentationRaise(aim);
   if (!offersWith(bone, side)) {
-    if (bone.role === 'arm') return normalize([-side * 0.17, -0.97, 0.1]);
-    if (bone.role === 'forearm') return normalize([-side * 0.1, -0.92, 0.36]);
-    return normalize([-side * 0.08, -0.95, 0.3]);
+    const relaxed = { arm: [-side * 0.17, -0.97, 0.1], forearm: [-side * 0.1, -0.92, 0.36], hand: [-side * 0.08, -0.95, 0.3] };
+    const welcoming = { arm: [-side * 0.38, -0.88, 0.28], forearm: [-side * 0.5, -0.3, 0.81], hand: [-side * 0.5, -0.15, 0.85] };
+    const role = relaxed[bone.role] ? bone.role : 'hand';
+    return mix(relaxed[role], welcoming[role], raise);
   }
   let [x, , z] = aim ? normalize([aim[0], 0, aim[2]]) : normalize([side * 0.55, 0, 0.83]);
   x = side * Math.min(Math.max(side * x, 0.2), 0.94);
   z = Math.max(z, 0.35);
   [x, z] = normalize([x, z]);
-  // Upper arm: out along the same heading, 30 degrees below the shoulder.
-  if (bone.role === 'arm') return [x * ARM_REACH_COS, -ARM_REACH_SIN, z * ARM_REACH_COS];
-  const forearm = normalize([x, 0.09, z]);
-  if (bone.role === 'forearm') return forearm;
-  return normalize([forearm[0], forearm[1] + 0.22, forearm[2]]);
+  const forearmElevation = 5 + 55 * raise;
+  if (bone.role === 'arm') return fromElevation(x, z, -30 + 40 * raise);
+  if (bone.role === 'forearm') return fromElevation(x, z, forearmElevation);
+  return fromElevation(x, z, forearmElevation + 13);
 }

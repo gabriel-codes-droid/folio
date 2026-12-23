@@ -31,7 +31,9 @@ export const GUIDE_CHARACTER = {
   feetParents: {},
   feet: [bone('LeftFoot'), bone('RightFoot')],
   seat: bone('Hips'),
-  neck: [bone('Neck'), bone('Head')],
+  // Held straight up while the guide hovers and presents (the flight clip
+  // bows the torso and head forward).
+  upright: [bone('Spine'), bone('Spine1'), bone('Spine2'), bone('Neck'), bone('Head')],
   // Leg bones folded flat for sitting on the moon.
   legs: {
     upper: [bone('LeftUpLeg'), bone('RightUpLeg')],
@@ -54,6 +56,8 @@ export const GUIDE_CHARACTER = {
     [bone('LeftForeArm')]: { child: bone('LeftHand'), role: 'forearm', side: 'l' },
     [bone('RightArm')]: { child: bone('RightForeArm'), role: 'arm', side: 'r' },
     [bone('RightForeArm')]: { child: bone('RightHand'), role: 'forearm', side: 'r' },
+    [bone('LeftHand')]: { child: bone('LeftHandMiddle1'), role: 'hand', side: 'l' },
+    [bone('RightHand')]: { child: bone('RightHandMiddle1'), role: 'hand', side: 'r' },
   },
   // Points that measure each hand's rest palm: knuckle, fingertip, thumb, pinky.
   palms: {

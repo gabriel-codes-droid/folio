@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { presentationGoal, presentationNearDescription, offeringDirection, palmUp, offersWith, PRESENTATION_TURN } from '../src/components/presentation.js';
+import { presentationGoal, presentationNearDescription, offeringDirection, palmOpen, presentationRaise, PRESENTATION_TURN } from '../src/components/presentation.js';
 
 test('presenting points toward nearby copy, never through an occupied card', () => {
   const copy = [{ left: 600, right: 900, top: 300, bottom: 700 }];
@@ -24,31 +24,44 @@ test('the hand presents an exact spot inside the nearby card', () => {
 
 test('the guide offers the card like a presenter, not a pointing or dabbing arm', () => {
   const elevation = ([x, y, z]) => Math.atan2(y, Math.hypot(x, z)) * 180 / Math.PI;
+  const angle = (a, b) => Math.acos(Math.min(1, a.reduce((sum, value, i) => sum + value * b[i], 0))) * 180 / Math.PI;
   assert.equal(PRESENTATION_TURN, Math.PI / 4, 'turns 45 degrees toward the card');
   for (const side of [1, -1]) {
-    const s = side > 0 ? 'l' : 'r';
+    const s = side > 0 ? 'l' : 'r', o = side > 0 ? 'r' : 'l';
     const [arm, forearm, hand] = ['arm', 'forearm', 'hand'].map(role => ({ role, side: s }));
-    for (const aim of [null, [side, 0, 0.3], [side * 0.6, 0.7, 0.4], [-side, 0.9, 0], [side * 0.2, -0.8, 0.6]]) {
+    const [otherArm, otherForearm, otherHand] = ['arm', 'forearm', 'hand'].map(role => ({ role, side: o }));
+    for (const aim of [null, [side, 0, 0.3], [side * 0.6, 0.7, 0.4], [-side, 0.9, 0], [side * 0.2, -0.8, 0.6], [side * 0.7, 0.3, 0.6]]) {
       const upper = offeringDirection(arm, side, aim), reach = offeringDirection(forearm, side, aim), palm = offeringDirection(hand, side, aim);
-      // The arm reaches out toward the card, below the shoulder: never raised.
-      assert.ok(elevation(upper) < -20 && elevation(upper) > -45, `upper arm reaches out and down (${elevation(upper).toFixed(0)}deg)`);
-      assert.equal(Math.sign(upper[0]), side);
-      assert.ok(upper[2] > 0.25, 'upper arm reaches in front of the body');
-      // Forearm reaches level out toward the card's side and in front.
-      assert.ok(Math.abs(elevation(reach)) < 10, `forearm is level (${elevation(reach).toFixed(0)}deg)`);
-      assert.equal(Math.sign(reach[0]), side);
-      assert.ok(reach[2] > 0.3, 'forearm reaches in front of the body');
-      // A softly bent elbow (not one stiff line), and the open hand tips back.
-      const bend = Math.acos(upper.reduce((sum, value, i) => sum + value * reach[i], 0)) * 180 / Math.PI;
-      assert.ok(bend > 20 && bend < 50, `elbow bends ${bend.toFixed(0)}deg`);
-      assert.ok(elevation(palm) > elevation(reach), 'wrist tips back');
+      // Toward the card's side and in front; the upper arm never above level.
+      for (const v of [upper, reach, palm]) { assert.equal(Math.sign(v[0]), side); assert.ok(v[2] / Math.hypot(v[0], v[2]) > 0.3, 'heads in front of the body'); }
+      assert.ok(elevation(upper) <= 11 && elevation(upper) >= -31, `upper arm ${elevation(upper).toFixed(0)}deg`);
+      // A softly bent elbow (not one stiff line), and the open hand tips back
+      // in line with the forearm: never a limp wrist.
+      assert.ok(angle(upper, reach) > 20 && angle(upper, reach) < 60, `elbow bends ${angle(upper, reach).toFixed(0)}deg`);
+      assert.ok(elevation(palm) > elevation(reach) && angle(reach, palm) < 20, 'wrist tips back, in line');
+      assert.equal(palmOpen(forearm, side, aim), 1);
+      assert.equal(palmOpen(hand, side, aim), 1);
+      assert.equal(palmOpen(arm, side, aim), 0);
     }
-    assert.ok(palmUp(forearm, side) && palmUp(hand, side) && !palmUp(arm, side), 'palm turns up on the offering forearm and hand');
-    // The other arm hangs relaxed at its own side.
-    const other = { role: 'arm', side: side > 0 ? 'r' : 'l' };
-    assert.ok(!offersWith(other, side) && !palmUp({ ...other, role: 'forearm' }, side));
-    const relaxed = offeringDirection(other, side);
+    // A card at shoulder height: forearm level, the other arm hangs relaxed.
+    const level = [side, 0, 0.3];
+    assert.ok(Math.abs(elevation(offeringDirection(forearm, side, level))) < 10, 'forearm level');
+    const relaxed = offeringDirection(otherArm, side, level);
     assert.ok(elevation(relaxed) < -70 && Math.sign(relaxed[0]) === -side, 'other arm relaxed by its side');
+    assert.equal(palmOpen(otherForearm, side, level), 0);
+    // A card above: the forearm rises toward it and the other hand opens low.
+    const above = [side * 0.6, 0.7, 0.4];
+    assert.ok(presentationRaise(above) > 0.8);
+    assert.ok(elevation(offeringDirection(forearm, side, above)) > 45, 'forearm rises to the card');
+    const open = offeringDirection(otherForearm, side, above);
+    assert.ok(elevation(open) < -5 && elevation(open) > -40 && Math.sign(open[0]) === -side && open[2] > 0.5, 'other hand opens low and forward');
+    assert.ok(palmOpen(otherHand, side, above) > 0.8);
+    // The raise grows smoothly with the card's height: no sudden jumps.
+    let last = 0;
+    for (let y = -1; y <= 1; y += 0.02) {
+      const r = presentationRaise([side * 0.7, y, 0.6]);
+      assert.ok(r >= last - 1e-9 && r - last < 0.12, 'smooth raise'); last = r;
+    }
   }
 });
 
@@ -65,6 +78,6 @@ test('the guide character describes a full presenting arm on each side', async (
   const { PRESENTATION_CHAINS } = await import('../src/components/presentation.js');
   for (const side of ['l', 'r']) {
     const roles = Object.values(PRESENTATION_CHAINS).filter(bone => bone.side === side).map(bone => bone.role);
-    assert.ok(roles.includes('arm') && roles.includes('forearm'), `${side} arm and forearm present`);
+    assert.ok(roles.includes('arm') && roles.includes('forearm') && roles.includes('hand'), `${side} arm, forearm and hand present`);
   }
 });
