@@ -8,8 +8,8 @@ const {
   title,
   description = 'N. Mandrake Gabriel, a 17-year-old full-stack developer building interactive websites, apps and games. Explore the projects in a 3D space journey.',
 } = Astro.props;
-// Absolute URLs for link previews; Astro.site is unset, so use the request's origin.
-const previewImage = new URL('/images/og-preview.jpg', Astro.url).href;
+// Absolute URLs for link previews, from the site address in astro.config.mjs.
+const previewImage = new URL('/images/og-preview.jpg', Astro.site ?? Astro.url).href;
 import '../styles/global.css';
 ---
 
@@ -24,7 +24,7 @@ import '../styles/global.css';
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
-    <meta property="og:url" content={Astro.url.href} />
+    <meta property="og:url" content={new URL(Astro.url.pathname, Astro.site ?? Astro.url).href} />
     <meta property="og:image" content={previewImage} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
