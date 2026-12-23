@@ -189,6 +189,6 @@ export default function PortfolioOutro() {
         </div>
       </div>}
     </section>
-    <footer className="footer wrap"><div><a className="wordmark" href="#top">N.MANDRAKE GABRIEL</a><p>Built with Astro / React / Three.js / GSAP.</p><p className="footer-credit">Guide model: <a href="https://sketchfab.com/3d-models/bot-mecha-warrior-3d-by-oscar-creativo-34850bfe441642788154c4a8a0bd60e4" target="_blank" rel="noopener noreferrer">Bot Mecha Warrior</a> by Oscar Creativo, <a href="https://creativecommons.org/licenses/by-nc/4.0/" target="_blank" rel="noopener noreferrer">CC BY-NC 4.0</a>.</p></div><a href="#top">BACK TO TOP ↑</a></footer>
+    <footer className="footer wrap"><div><a className="wordmark" href="#top">N.MANDRAKE GABRIEL</a><p>Built with Astro / React / Three.js / GSAP.</p><p className="footer-credit">Guide model: X Bot by <a href="https://www.mixamo.com" target="_blank" rel="noopener noreferrer">Mixamo</a>.</p></div><a href="#top">BACK TO TOP ↑</a></footer>
   </div>;
 }

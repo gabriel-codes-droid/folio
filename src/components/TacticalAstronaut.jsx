@@ -23,6 +23,7 @@ useLoader.preload(GuideMotionLoader, GUIDE_MOTION);
 
 const BONE_ENTRIES = Object.entries(BONE_MAP).filter(([, target]) => target);
 const UPRIGHT_BONES = new Set(GUIDE_CHARACTER.neck);
+const SEATED_LEGS = new Set(Object.values(GUIDE_CHARACTER.legs).flat());
 const [LEFT_FOOT, RIGHT_FOOT] = GUIDE_CHARACTER.feet;
 
 // A lightweight but layered boot-thruster effect. It uses no texture fetches
@@ -129,10 +130,11 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       const materials = Array.isArray(object.material) ? object.material : [object.material];
       const tunedMaterials = materials.map((material) => {
         const tuned = material.clone();
-        // A soft, matte suit that still picks up the night-sky reflections.
-        tuned.roughness = 0.72;
-        tuned.metalness = 0.08;
-        tuned.envMapIntensity = 0.45;
+        const look = GUIDE_CHARACTER.materials.find(({ match }) => match.test(material.name))?.look ?? {};
+        for (const [key, value] of Object.entries(look)) {
+          if (tuned[key]?.isColor) tuned[key].set(value);
+          else tuned[key] = value;
+        }
         return tuned;
       });
       object.material = Array.isArray(object.material) ? tunedMaterials : tunedMaterials[0];
@@ -423,10 +425,10 @@ export default function TacticalAstronaut({ phase, position = [0, 0, 0], scale =
       // The supplied sit clip assumes a chair. Fold both legs in the SAME
       // character-space plane for the moon floor; local bone axes differ
       // left/right, so applying identical local bends caused crossed legs.
-      if (seatedWeight > 0 && /^(UpperLeg|LowerLeg|Foot)\./.test(targetName)) {
+      if (seatedWeight > 0 && SEATED_LEGS.has(targetName)) {
         poseScratch.floorLeg.copy(targetBaseWorld);
-        if (targetName.startsWith('UpperLeg')) poseScratch.floorLeg.premultiply(seatedHipBend);
-        if (targetName.startsWith('LowerLeg')) poseScratch.floorLeg.premultiply(seatedKneeBend);
+        if (GUIDE_CHARACTER.legs.upper.includes(targetName)) poseScratch.floorLeg.premultiply(seatedHipBend);
+        if (GUIDE_CHARACTER.legs.lower.includes(targetName)) poseScratch.floorLeg.premultiply(seatedKneeBend);
         poseScratch.floorLeg.premultiply(poseScratch.wrapperWorld);
         poseScratch.desiredTargetWorld.slerp(poseScratch.floorLeg, seatedWeight);
       }

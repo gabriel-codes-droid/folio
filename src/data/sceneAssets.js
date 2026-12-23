@@ -6,14 +6,14 @@ export const SCENE_ASSETS = [
     "version": "da8b23ca60723b58"
   },
   {
-    "url": "/models/guide-astronaut.glb",
-    "bytes": 733432,
-    "version": "9127bc1c51a8b63d"
-  },
-  {
     "url": "/models/guide-motion.bin",
     "bytes": 340484,
     "version": "1a9d03d1b576f9d1"
+  },
+  {
+    "url": "/models/guide-xbot.glb",
+    "bytes": 2930032,
+    "version": "002f8d269de68e5d"
   },
   {
     "url": "/models/lava_planet.glb",

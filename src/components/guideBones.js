@@ -1,61 +1,69 @@
-// The guide character: a CC0 astronaut from Quaternius's Ultimate Space Kit
-// (opengameart.org/content/ultimate-space-kit-by-quaternius). Everything the
-// scene needs to know about its rig lives here, so another character only
-// needs a new model file and this description.
+// The guide character: Mixamo's X Bot (as shipped in the three.js examples,
+// examples/models/gltf/Xbot.glb), restyled as a gloss-black android with
+// glowing seams. Everything the scene needs to know about its rig lives here,
+// so another character only needs a new model file and this description.
 
-// Source (Mixamo) bones -> the astronaut's bones. The keys are the bones baked
-// into guide-motion.bin (scripts/bake-guide-motion.mjs); null means the
-// astronaut has no matching bone and that source bone is ignored.
-export const BONE_MAP = {
-  mixamorigHips: 'Hips',
-  mixamorigLeftUpLeg: 'UpperLeg.L', mixamorigLeftLeg: 'LowerLeg.L',
-  mixamorigLeftFoot: 'Foot.L', mixamorigLeftToeBase: null,
-  mixamorigRightUpLeg: 'UpperLeg.R', mixamorigRightLeg: 'LowerLeg.R',
-  mixamorigRightFoot: 'Foot.R', mixamorigRightToeBase: null,
-  mixamorigSpine: 'Abdomen', mixamorigSpine1: 'Torso', mixamorigSpine2: null,
-  mixamorigLeftShoulder: 'Shoulder.L', mixamorigLeftArm: 'UpperArm.L',
-  mixamorigLeftForeArm: 'LowerArm.L', mixamorigLeftHand: null,
-  mixamorigRightShoulder: 'Shoulder.R', mixamorigRightArm: 'UpperArm.R',
-  mixamorigRightForeArm: 'LowerArm.R', mixamorigRightHand: null,
-  mixamorigNeck: 'Neck', mixamorigHead: 'Head',
-};
+const MIXAMO_BONES = [
+  'Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase',
+  'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase',
+  'Spine', 'Spine1', 'Spine2',
+  'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand',
+  'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
+  'Neck', 'Head',
+];
+
+// Source (Mixamo) bones -> the character's bones. The keys are the bones baked
+// into guide-motion.bin (scripts/bake-guide-motion.mjs); null would mean the
+// character has no matching bone. X Bot is a Mixamo rig (GLTFLoader drops the
+// ':' from 'mixamorig:Hips'), so every bone maps to itself.
+export const BONE_MAP = Object.fromEntries(MIXAMO_BONES.map(name => [`mixamorig${name}`, `mixamorig${name}`]));
+
+const bone = name => `mixamorig${name}`;
 
 export const GUIDE_CHARACTER = {
-  model: '/models/guide-astronaut.glb',
-  // World size of the character (it is about 2.4 units tall from sole to helmet).
-  scale: 0.66,
+  model: '/models/guide-xbot.glb',
+  // World size of the character (it is 1.81 units tall from sole to head).
+  scale: 0.87,
   // Props the guide never carries.
-  hidden: ['Pistol'],
-  // The rig drives its feet by IK from the root; the guide moves them with the
-  // lower legs instead, so they are re-parented there on load.
-  feetParents: { 'Foot.L': 'LowerLeg.L', 'Foot.R': 'LowerLeg.R' },
-  feet: ['Foot.L', 'Foot.R'],
-  seat: 'Hips',
-  neck: ['Neck', 'Head'],
+  hidden: [],
+  // Feet to re-parent onto another bone on load (for rigs whose feet are
+  // driven by IK from the root). Mixamo feet already hang from the legs.
+  feetParents: {},
+  feet: [bone('LeftFoot'), bone('RightFoot')],
+  seat: bone('Hips'),
+  neck: [bone('Neck'), bone('Head')],
+  // Leg bones folded flat for sitting on the moon.
+  legs: {
+    upper: [bone('LeftUpLeg'), bone('RightUpLeg')],
+    lower: [bone('LeftLeg'), bone('RightLeg')],
+    feet: [bone('LeftFoot'), bone('RightFoot')],
+  },
   // Bones (and the child each points at) whose rest direction is turned onto
-  // the source rig's T-pose before retargeting: the astronaut is modelled in
-  // an A-pose, which would otherwise carry into every animation.
+  // the source rig's T-pose before retargeting. X Bot is already in the same
+  // T-pose, so this only removes small differences in limb angle.
   restAlign: {
-    'UpperArm.L': ['LowerArm.L', 'mixamorigLeftArm', 'mixamorigLeftForeArm'],
-    'LowerArm.L': ['Middle1.L', 'mixamorigLeftForeArm', 'mixamorigLeftHand'],
-    'UpperArm.R': ['LowerArm.R', 'mixamorigRightArm', 'mixamorigRightForeArm'],
-    'LowerArm.R': ['Middle1.R', 'mixamorigRightForeArm', 'mixamorigRightHand'],
-    'UpperLeg.L': ['LowerLeg.L', 'mixamorigLeftUpLeg', 'mixamorigLeftLeg'],
-    'LowerLeg.L': ['Foot.L', 'mixamorigLeftLeg', 'mixamorigLeftFoot'],
-    'UpperLeg.R': ['LowerLeg.R', 'mixamorigRightUpLeg', 'mixamorigRightLeg'],
-    'LowerLeg.R': ['Foot.R', 'mixamorigRightLeg', 'mixamorigRightFoot'],
+    [bone('LeftArm')]: [bone('LeftForeArm'), bone('LeftArm'), bone('LeftForeArm')],
+    [bone('LeftForeArm')]: [bone('LeftHand'), bone('LeftForeArm'), bone('LeftHand')],
+    [bone('RightArm')]: [bone('RightForeArm'), bone('RightArm'), bone('RightForeArm')],
+    [bone('RightForeArm')]: [bone('RightHand'), bone('RightForeArm'), bone('RightHand')],
   },
   // The presenting arm chain: each bone, the child it points at, its role and
   // side ('l' is the character's left, +x when it faces the camera).
   presentation: {
-    'UpperArm.L': { child: 'LowerArm.L', role: 'arm', side: 'l' },
-    'LowerArm.L': { child: 'Middle1.L', role: 'forearm', side: 'l' },
-    'UpperArm.R': { child: 'LowerArm.R', role: 'arm', side: 'r' },
-    'LowerArm.R': { child: 'Middle1.R', role: 'forearm', side: 'r' },
+    [bone('LeftArm')]: { child: bone('LeftForeArm'), role: 'arm', side: 'l' },
+    [bone('LeftForeArm')]: { child: bone('LeftHand'), role: 'forearm', side: 'l' },
+    [bone('RightArm')]: { child: bone('RightForeArm'), role: 'arm', side: 'r' },
+    [bone('RightForeArm')]: { child: bone('RightHand'), role: 'forearm', side: 'r' },
   },
-  // Points that measure each glove's rest palm: knuckle, fingertip, thumb, pinky.
+  // Points that measure each hand's rest palm: knuckle, fingertip, thumb, pinky.
   palms: {
-    l: ['Middle1.L', 'Middle3.L', 'Thumb2.L', 'Pinky2.L'],
-    r: ['Middle1.R', 'Middle3.R', 'Thumb2.R', 'Pinky2.R'],
+    l: [bone('LeftHandMiddle1'), bone('LeftHandMiddle3'), bone('LeftHandThumb2'), bone('LeftHandPinky2')],
+    r: [bone('RightHandMiddle1'), bone('RightHandMiddle3'), bone('RightHandThumb2'), bone('RightHandPinky2')],
   },
+  // Surface look, by material name (first match wins): gloss-black shell,
+  // seams that glow the site's accent blue.
+  materials: [
+    { match: /Joints/, look: { color: '#0a0c0f', emissive: '#3fc6ff', emissiveIntensity: 2.2, metalness: 0.4, roughness: 0.4, envMapIntensity: 0.6 } },
+    { match: /./, look: { color: '#1b1f24', metalness: 0.85, roughness: 0.32, envMapIntensity: 1 } },
+  ],
 };
