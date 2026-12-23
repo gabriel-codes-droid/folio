@@ -5,7 +5,7 @@ import { Suspense, useRef, useState, useEffect, useCallback, Component } from 'r
 import * as THREE from 'three';
 import { phaseForProgress, spaceJourneyProgress, sceneExitInset, shouldHoldSceneExit, sampleArrival, sampleJourney, smooth } from './journey';
 import { guideView, followScroll, guideAt, sharedFollow } from './guidePath';
-import { PRESENTATION_TURN, presentationGoal } from './presentation';
+import { PRESENTATION_TURN, presentationGoal, presentationNearDescription } from './presentation';
 import { advanceProgress, availableProgress } from './sceneStages';
 import TacticalAstronaut from './TacticalAstronaut';
 import NightSkyEnvironment from './NightSkyEnvironment';
@@ -57,16 +57,16 @@ function GuideController({ progressRef, phase, viewRef }) {
       followed.current = sharedFollow.scroll ?? view.scroll;
       guide.current = guideAt(followed.current, view);
     }
-    const presentation = view.presentation || { weight: 0, side: 1 };
-    const presentationEase = 1 - Math.exp(-Math.min(delta, 0.05) * 3.5);
+    // Present from where the guide is actually drawn (it trails the scroll a
+    // moment), against where the cards are now, every frame: the pose holds
+    // while scrolling instead of waiting for the page to stop.
+    const presentation = view.descriptions
+      ? presentationNearDescription(guideAt(followed.current, view), view.descriptions, view.width, view.height)
+      : view.presentation || { weight: 0, side: 1 };
+    const presentationEase = 1 - Math.exp(-Math.min(delta, 0.05) * 5);
     const switchingSide = presentationRef.current.side !== presentation.side;
-    // Settled when the guide's own spot on screen is (nearly) where the scroll
-    // puts it: while it holds beside the cards, scrolling does not move it,
-    // so it keeps presenting as each card passes.
-    const [followedX, followedY] = guideAt(followed.current, view), [goalX, goalY] = guideAt(view.scroll, view);
-    const settled = Math.hypot(followedX - goalX, followedY - goalY) < 0.012;
     const presentingNow = presentationRef.current.weight > 0.5;
-    const targetPresentation = p === 0 && settled && !switchingSide
+    const targetPresentation = p === 0 && !switchingSide
       ? presentationGoal(presentation.weight, presentingNow) : 0;
     presentationRef.current.weight += (targetPresentation - presentationRef.current.weight) * presentationEase;
     if (presentationRef.current.weight < 0.02) presentationRef.current.side = presentation.side;

@@ -20,7 +20,8 @@ export function guideView() {
   const compact = window.innerWidth < 700;
   const guide = sampleGuide(scroll, stops, compact);
   const descriptions = [...document.querySelectorAll('.hero-copy, .capability article')].map(element => element.getBoundingClientRect());
-  return { guide, compact, stops, scroll, presentation: presentationNearDescription(guide, descriptions, window.innerWidth, height) };
+  return { guide, compact, stops, scroll, descriptions, width: window.innerWidth, height,
+    presentation: presentationNearDescription(guide, descriptions, window.innerWidth, height) };
 }
 
 // Smoothing is applied to the scroll position the guide follows, not to its
