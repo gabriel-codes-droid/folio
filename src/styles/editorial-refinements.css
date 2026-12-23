@@ -206,7 +206,7 @@ body.overflow-x-hidden { overflow-x: clip; }
    the intro script in px, and scaled with viewport height like the 3D camera.
    Its feet anchor matches the 3D model's origin. Never mirrored: a flat
    image flipping sides reads as a card flip; only the live 3D guide turns. */
-.guide-poster { position: fixed; left: 0; top: 0; z-index: 5; height: 26.9vh; height: 26.9dvh;
+.guide-poster { position: fixed; left: 0; top: 0; z-index: 5; height: 35.56vh; height: 35.56dvh;
   translate: var(--guide-x, 34vw) var(--guide-y, 80vh); pointer-events: none;
   transition: opacity .6s ease; }
 .guide-poster img { display: block; width: auto; height: 100%; translate: -50% -98%;
@@ -215,7 +215,7 @@ body.overflow-x-hidden { overflow-x: clip; }
 .guide-poster.is-live img { animation-play-state: paused; }
 @keyframes guide-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.2%); } }
 @media (max-width: 699px) {
-  .guide-poster { height: 9.62vh; height: 9.62dvh; translate: var(--guide-x, 22vw) var(--guide-y, 72vh); }
+  .guide-poster { height: 12.72vh; height: 12.72dvh; translate: var(--guide-x, 22vw) var(--guide-y, 72vh); }
   .guide-poster img { translate: -50% -98%; }
 }
 @media (prefers-reduced-motion: reduce) { .guide-poster, .guide-poster img { animation: none; transition: opacity .3s ease; } }

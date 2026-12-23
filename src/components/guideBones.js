@@ -23,7 +23,7 @@ const bone = name => `mixamorig${name}`;
 export const GUIDE_CHARACTER = {
   model: '/models/guide-xbot.glb',
   // World size of the character (it is 1.81 units tall from sole to head).
-  scale: 0.87,
+  scale: 1.15,
   // Props the guide never carries.
   hidden: [],
   // Feet to re-parent onto another bone on load (for rigs whose feet are

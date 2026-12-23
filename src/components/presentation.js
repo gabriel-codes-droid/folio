@@ -41,6 +41,8 @@ export function presentationGoal(nearWeight, presentingNow) {
 
 export const PRESENTATION_TURN = Math.PI / 4;
 
+const ARM_REACH_COS = Math.cos(Math.PI / 6), ARM_REACH_SIN = Math.sin(Math.PI / 6);
+
 // Is this bone (a chain entry: { role, side }) on the arm that offers, the
 // one on the card's side?
 export const offersWith = (bone, side) => bone.side === (side > 0 ? 'l' : 'r');
@@ -49,22 +51,24 @@ export const offersWith = (bone, side) => bone.side === (side > 0 ? 'l' : 'r');
 export const palmUp = (bone, side) => offersWith(bone, side) && (bone.role === 'forearm' || bone.role === 'hand');
 
 // A presenter's "here it is" offering, in character space (x toward the
-// card's side when side > 0, y up, z forward). The offering arm keeps its
-// elbow low by the body, the forearm reaches level out toward the card and
-// the hand opens palm-up, tipped slightly back; the other arm hangs relaxed.
-// `aim` (unit direction from the shoulder to the card) steers only where the
-// forearm reaches, held in front of the body and toward the card's side.
+// card's side when side > 0, y up, z forward). The whole offering arm reaches
+// out toward the card below shoulder height, the elbow softly bent, the
+// forearm level and the hand open palm-up, tipped slightly back; the other
+// arm hangs relaxed. `aim` (unit direction from the shoulder to the card)
+// steers where the arm reaches, held in front of the body and toward the
+// card's side.
 export function offeringDirection(bone, side, aim = null) {
   if (!offersWith(bone, side)) {
     if (bone.role === 'arm') return normalize([-side * 0.17, -0.97, 0.1]);
     if (bone.role === 'forearm') return normalize([-side * 0.1, -0.92, 0.36]);
     return normalize([-side * 0.08, -0.95, 0.3]);
   }
-  if (bone.role === 'arm') return normalize([side * 0.28, -0.88, 0.38]);
   let [x, , z] = aim ? normalize([aim[0], 0, aim[2]]) : normalize([side * 0.55, 0, 0.83]);
   x = side * Math.min(Math.max(side * x, 0.2), 0.94);
   z = Math.max(z, 0.35);
   [x, z] = normalize([x, z]);
+  // Upper arm: out along the same heading, 30 degrees below the shoulder.
+  if (bone.role === 'arm') return [x * ARM_REACH_COS, -ARM_REACH_SIN, z * ARM_REACH_COS];
   const forearm = normalize([x, 0.09, z]);
   if (bone.role === 'forearm') return forearm;
   return normalize([forearm[0], forearm[1] + 0.22, forearm[2]]);

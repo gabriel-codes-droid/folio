@@ -30,15 +30,17 @@ test('the guide offers the card like a presenter, not a pointing or dabbing arm'
     const [arm, forearm, hand] = ['arm', 'forearm', 'hand'].map(role => ({ role, side: s }));
     for (const aim of [null, [side, 0, 0.3], [side * 0.6, 0.7, 0.4], [-side, 0.9, 0], [side * 0.2, -0.8, 0.6]]) {
       const upper = offeringDirection(arm, side, aim), reach = offeringDirection(forearm, side, aim), palm = offeringDirection(hand, side, aim);
-      // Elbow low by the body: never a raised or straight arm.
-      assert.ok(elevation(upper) < -50, `upper arm hangs (${elevation(upper).toFixed(0)}deg)`);
+      // The arm reaches out toward the card, below the shoulder: never raised.
+      assert.ok(elevation(upper) < -20 && elevation(upper) > -45, `upper arm reaches out and down (${elevation(upper).toFixed(0)}deg)`);
+      assert.equal(Math.sign(upper[0]), side);
+      assert.ok(upper[2] > 0.25, 'upper arm reaches in front of the body');
       // Forearm reaches level out toward the card's side and in front.
       assert.ok(Math.abs(elevation(reach)) < 10, `forearm is level (${elevation(reach).toFixed(0)}deg)`);
       assert.equal(Math.sign(reach[0]), side);
       assert.ok(reach[2] > 0.3, 'forearm reaches in front of the body');
-      // A bent elbow (not one straight line), and the open hand tips back.
+      // A softly bent elbow (not one stiff line), and the open hand tips back.
       const bend = Math.acos(upper.reduce((sum, value, i) => sum + value * reach[i], 0)) * 180 / Math.PI;
-      assert.ok(bend > 60 && bend < 120, `elbow bends ${bend.toFixed(0)}deg`);
+      assert.ok(bend > 20 && bend < 50, `elbow bends ${bend.toFixed(0)}deg`);
       assert.ok(elevation(palm) > elevation(reach), 'wrist tips back');
     }
     assert.ok(palmUp(forearm, side) && palmUp(hand, side) && !palmUp(arm, side), 'palm turns up on the offering forearm and hand');
